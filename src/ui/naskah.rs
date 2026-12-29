@@ -1,4 +1,5 @@
 //! Bagian tambahan tab Subtitle: impor dan simpan takarir, lirik, kata pengisi, dan pencarian ucapan.
+use super::lang::S;
 use super::theme::{bold, pal, wide};
 use super::{App, Msg, Tab, clock};
 use crate::commands::{Command, SubtitleItem, TextPatch};
@@ -36,18 +37,18 @@ impl App {
         let items: Vec<SubtitleItem> = v.into_iter().map(|(a, b, text)| SubtitleItem { start: secs(a), end: secs(b), text }).collect();
         let n = items.len();
         if self.run(Command::AddSubtitles { items, style: if lyric { lyric_style() } else { Default::default() } }).is_some() {
-            self.say(format!("{n} baris subtitle diimpor"));
+            self.say(self.tf1(S::ImportedSubtitleLines, n));
             (self.tab, self.sheet) = (Tab::Subtitle, self.sheet);
             self.sub.insert(Tab::Subtitle, 1);
         }
     }
     pub(super) fn caption_files(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if ui.button(format!("{} Impor SRT, VTT, LRC, atau TXT…", ic::DOWNLOAD_SIMPLE)).on_hover_text("TXT: tiap baris diawali waktunya, misalnya 00:05 Halo semuanya").clicked() {
+            if ui.button(self.tf1(S::ImportCaptions, ic::DOWNLOAD_SIMPLE)).on_hover_text(self.t(S::TxtHint)).clicked() {
                 self.ask(super::Want::Captions);
             }
             let any = takarir::count(&self.p) > 0;
-            for (l, ext, name, f) in [("Simpan .srt…", "srt", "SubRip", takarir::srt as fn(&Project) -> String), ("Simpan .txt…", "txt", "Teks berwaktu", takarir::txt)] {
+            for (l, ext, name, f) in [(self.t(S::SaveSrt), "srt", "SubRip", takarir::srt as fn(&Project) -> String), (self.t(S::SaveTxt), "txt", "Teks berwaktu", takarir::txt)] {
                 if any && ui.button(l).clicked() {
                     self.save_small(&format!("{}.{ext}", self.p.name), name, ext, f(&self.p).as_bytes());
                 }
@@ -64,28 +65,28 @@ impl App {
     }
     pub(super) fn lyrics_tab(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Kata yang dinyanyikan ditulis sendiri dan menyala mengikuti lagunya. Semuanya dikerjakan di perangkat ini.").color(c.dim));
+        ui.label(RichText::new(self.t(S::LyricsDesc)).color(c.dim));
         self.model_picker(ui);
         let now = self.voiced().or_else(|| self.p.tracks.iter().filter(|t| t.kind == TrackKind::Audio).flat_map(|t| &t.clips).find_map(|c| Some((c.clone(), self.p.media(c.media_id()?).filter(|m| m.has_audio)?.clone()))));
         match &now {
-            Some((_, m)) => ui.label(format!("Lagu: {}", m.name)),
-            None => ui.label("Pilih klip lagu di timeline dulu."),
+            Some((_, m)) => ui.label(self.tf1(S::SongLabel, m.name.clone())),
+            None => ui.label(self.t(S::PickSongClip)),
         };
         let busy = self.naskah.listening.is_some();
-        if wide(ui, now.is_some() && !busy, "Buat lirik otomatis")
+        if wide(ui, now.is_some() && !busy, self.t(S::MakeLyricsAuto))
             && let Some((cl, m)) = now
         {
             let (id, lang, clip, range) = (self.settings.whisper_model.clone(), self.settings.language.clone(), cl.id, (cl.src_in, cl.src_out));
             self.naskah.listening = Some(clip);
-            self.background(format!("Mendengarkan lirik {}", m.name), move |l, j| crate::speech::lyrics(l, &m, range, &id, &lang, j), move |r| Msg::Lyrics(clip, r));
+            self.background(self.tf1(S::ListeningLyrics, m.name.clone()), move |l, j| crate::speech::lyrics(l, &m, range, &id, &lang, j), move |r| Msg::Lyrics(clip, r));
         }
         if busy {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Mendengarkan lagunya…");
+                ui.label(self.t(S::ListeningSong));
             });
         }
-        ui.label(RichText::new("Hasil terbaik dari lagu yang vokalnya jelas, dengan model suara yang lebih besar. Periksa lagi kata-katanya di bagian Daftar.").color(c.dim).small());
+        ui.label(RichText::new(self.t(S::LyricsTip)).color(c.dim).small());
     }
     pub(crate) fn sung(&mut self, clip: u64, r: Result<Vec<(Ticks, Ticks, String)>, String>) {
         self.naskah.listening = None;
@@ -97,7 +98,7 @@ impl App {
         let items: Vec<SubtitleItem> = v.into_iter().map(|(a, b, text)| SubtitleItem { start: secs(cl.timeline_time(cl.src_in + a)), end: secs(cl.timeline_time(cl.src_in + b).min(cl.end())), text }).filter(|i| i.end > i.start).collect();
         let n = items.len();
         if self.run(Command::AddSubtitles { items, style: lyric_style() }).is_some() {
-            self.say(format!("{n} baris lirik ditambahkan"));
+            self.say(self.tf1(S::LyricsAdded, n));
         }
     }
 
@@ -105,9 +106,9 @@ impl App {
 
     pub(super) fn clutter_tab(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Buang \"eee\", \"em\", \"um\", \"uh\", dan jeda kosong dari klip bicara. Videonya ikut terpotong dan dirapatkan.").color(c.dim));
+        ui.label(RichText::new(self.t(S::ClutterDesc)).color(c.dim));
         let Some((cl, m)) = self.voiced() else {
-            ui.label(bold("Pilih klip yang ada ucapannya dulu."));
+            ui.label(bold(self.t(S::PickVoicedClip)));
             return;
         };
         let a = self.lib.asset(&m);
@@ -115,22 +116,24 @@ impl App {
             if self.lib.is_running(&a, "words") {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Mendengarkan kata demi kata…");
+                    ui.label(self.t(S::ListeningWords));
                 });
             } else {
                 self.model_picker(ui);
-                if wide(ui, true, "Cari kata pengisi dan jeda") {
+                if wide(ui, true, self.t(S::FindFillerAndPauses)) {
                     crate::speech::words(&self.lib, &a, &self.settings.whisper_model, &self.settings.language);
                 }
             }
             return;
         };
-        ui.checkbox(&mut self.naskah.pauses, "Sertakan jeda kosong");
+        let include_pauses = self.t(S::IncludeEmptyPauses);
+        ui.checkbox(&mut self.naskah.pauses, include_pauses);
         if self.naskah.pauses {
             ui.horizontal(|ui| {
-                ui.label("Jeda lebih dari");
+                ui.label(self.t(S::PauseLongerThan));
                 ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(50.0);
-                ui.add(egui::Slider::new(&mut self.naskah.gap, 0.3..=3.0).fixed_decimals(1).suffix(" dtk"));
+                let sec = self.t(S::SecondsSuffix);
+                ui.add(egui::Slider::new(&mut self.naskah.gap, 0.3..=3.0).fixed_decimals(1).suffix(sec));
             });
         }
         if self.naskah.spare.0 != cl.id {
@@ -139,15 +142,15 @@ impl App {
         let pcm = a.pcm.read().unwrap().clone();
         let v: Vec<Cut> = takarir::clutter(&w, pcm.as_deref(), (cl.src_in, cl.src_out), self.naskah.gap as f64).into_iter().filter(|x| self.naskah.pauses || !x.pause).collect();
         if v.is_empty() {
-            ui.label("Tidak ada kata pengisi atau jeda panjang di klip ini.");
+            ui.label(self.t(S::NoFillerOrLongPauses));
             return;
         }
         let out: Vec<&Cut> = v.iter().filter(|x| !self.naskah.spare.1.contains(&x.from)).collect();
         let len: Ticks = out.iter().map(|x| x.to - x.from).sum();
-        if wide(ui, !out.is_empty(), &format!("Buang {} bagian ({:.1} dtk)", out.len(), secs(len))) {
+        if wide(ui, !out.is_empty(), &self.tf2(S::RemoveParts, out.len(), secs(len))) {
             let (n, ranges) = (out.len(), out.iter().map(|x| (secs(x.from), secs(x.to))).collect());
             if self.run(Command::CutRanges { clip: cl.id, ranges }).is_some() {
-                self.say(format!("{n} bagian dibuang"));
+                self.say(self.tf1(S::PartsRemoved, n));
             }
             return;
         }
@@ -163,7 +166,7 @@ impl App {
                         }
                     }
                     let t = cl.timeline_time(x.from);
-                    if ui.add(egui::Button::new(RichText::new(format!("{} {}", ic::PLAY, clock(t))).small().color(c.dim)).fill(Color32::TRANSPARENT)).on_hover_text("Lompat ke bagian ini").clicked() {
+                    if ui.add(egui::Button::new(RichText::new(format!("{} {}", ic::PLAY, clock(t))).small().color(c.dim)).fill(Color32::TRANSPARENT)).on_hover_text(self.t(S::JumpToPart)).clicked() {
                         self.seek(t - TPS / 2);
                     }
                 });
@@ -175,27 +178,28 @@ impl App {
 
     pub(super) fn find_tab(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        let r = ui.add(egui::TextEdit::singleline(&mut self.naskah.query).hint_text(format!("{} Kata atau kalimat yang diucapkan", ic::MAGNIFYING_GLASS)).desired_width(ui.available_width() - 8.0));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Cari ucapan"));
-        ui.label(RichText::new("Mencari di subtitle, teks, dan ucapan semua klip. Salah ketik sedikit tetap ketemu.").color(c.dim).small());
+        let hint = self.tf1(S::SearchSpeechHint, ic::MAGNIFYING_GLASS);
+        let r = ui.add(egui::TextEdit::singleline(&mut self.naskah.query).hint_text(hint).desired_width(ui.available_width() - 8.0));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::SearchSpeechA11y)));
+        ui.label(RichText::new(self.t(S::SearchDesc)).color(c.dim).small());
         let p = self.p.clone();
         let mut deaf = 0;
         let mut v: Vec<(f32, Ticks, u64, &str, String)> = vec![];
         let q = self.naskah.query.trim().to_string();
         for cl in p.clips() {
             if let Some(t) = cl.text().filter(|t| !super::cards::is_sticker(t)) {
-                v.push((score(&t.text, &q), cl.start, cl.id, if t.subtitle { "Subtitle" } else { "Teks" }, t.text.replace('\n', " ")));
+                v.push((score(&t.text, &q), cl.start, cl.id, if t.subtitle { self.t(S::SubtitleKind) } else { self.t(S::TextKind) }, t.text.replace('\n', " ")));
             }
             let Some(m) = cl.media_id().and_then(|m| p.media(m)).filter(|m| m.has_audio && !cl.muted) else { continue };
             match &*self.lib.asset(m).transcript.read().unwrap() {
-                Some(t) => v.extend(t.iter().filter(|l| l.1 > cl.src_in && l.0 < cl.src_out).map(|l| (score(&l.2, &q), cl.timeline_time(l.0.max(cl.src_in)), cl.id, "Ucapan", l.2.clone()))),
+                Some(t) => v.extend(t.iter().filter(|l| l.1 > cl.src_in && l.0 < cl.src_out).map(|l| (score(&l.2, &q), cl.timeline_time(l.0.max(cl.src_in)), cl.id, self.t(S::SpeechKind), l.2.clone()))),
                 None => deaf += 1,
             }
         }
         if deaf > 0 {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("{deaf} klip belum didengarkan.")).color(c.dim).small());
-                if ui.button("Dengarkan semua").clicked() {
+                ui.label(RichText::new(self.tf1(S::ClipsNotListened, deaf)).color(c.dim).small());
+                if ui.button(self.t(S::ListenAll)).clicked() {
                     for m in p.clips().filter(|c| !c.muted).filter_map(|c| p.media(c.media_id()?)).filter(|m| m.has_audio) {
                         let a = self.lib.asset(m);
                         if a.transcript.read().unwrap().is_none() {
@@ -210,7 +214,7 @@ impl App {
         }
         v.retain(|x| x.0 >= 0.45);
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        ui.label(bold(if v.is_empty() { "Tidak ketemu".to_string() } else { format!("{} hasil", v.len()) }));
+        ui.label(bold(if v.is_empty() { self.t(S::NotFound).to_string() } else { self.tf1(S::ResultsCount, v.len()) }));
         egui::ScrollArea::vertical().id_salt("hasil-cari").auto_shrink(false).show(ui, |ui| {
             for (_, t, id, what, s) in v.iter().take(200) {
                 let r = egui::Frame::new().inner_margin(egui::Margin::symmetric(4, 3)).show(ui, |ui| {
@@ -219,7 +223,7 @@ impl App {
                     ui.add(egui::Label::new(s).wrap());
                 });
                 let r = r.response.interact(Sense::click());
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Buka {s}")));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.tf1(S::OpenResult, s.clone())));
                 if r.hovered() || r.has_focus() {
                     ui.painter().rect_stroke(r.rect, 6, egui::Stroke::new(1.0, c.accent), egui::StrokeKind::Inside);
                 }

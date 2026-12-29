@@ -1,5 +1,6 @@
 //! Pekerjaan latar yang hasilnya menjadi perubahan di timeline: olah klip, bingkai otomatis,
 //! suara buatan, terjemahan, adegan, rekaman, dan simpan gambar.
+use super::lang::S;
 use super::theme::{bold, modal, pal};
 use super::{App, Msg};
 use crate::commands::{ClipPatch, Command, TextPatch};
@@ -142,7 +143,7 @@ impl App {
         let c = pal(ui.ctx());
         let v = self.speech.voices.get_or_insert_with(crate::tts::voices).clone();
         if v.is_empty() {
-            ui.label(egui::RichText::new(format!("{} di {} ini tidak punya suara pembaca.", crate::sistem::NAMA, crate::sistem::PERANGKAT)).color(c.danger));
+            ui.label(egui::RichText::new(self.tf2(S::NoReaderVoice, crate::sistem::NAMA, crate::sistem::PERANGKAT)).color(c.danger));
             return false;
         }
         if !v.iter().any(|x| x.id == self.speech.voice) {
@@ -156,12 +157,12 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Tempo bicara");
+            ui.label(self.t(S::SpeechPace));
             ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(50.0);
             ui.add(egui::Slider::new(&mut self.speech.rate, 0.5..=2.0).fixed_decimals(2).suffix("x"));
         });
         if !v.iter().any(|x| x.language.starts_with("id")) {
-            ui.label(egui::RichText::new(if crate::sistem::PONSEL { "Suara Indonesia belum ada di HP ini. Tambahkan lewat Setelan HP, Text-to-speech, lalu buka ulang CanCut." } else { "Suara Indonesia belum ada di Windows ini. Tambahkan lewat Setelan Windows, Waktu & bahasa, Ucapan, lalu buka ulang CanCut." }).color(c.dim).small());
+            ui.label(egui::RichText::new(if crate::sistem::PONSEL { self.t(S::IndonesianVoiceMissingPhone) } else { self.t(S::IndonesianVoiceMissingWindows) }).color(c.dim).small());
         }
         true
     }
@@ -169,7 +170,7 @@ impl App {
     pub(crate) fn speak(&mut self, items: Vec<(Ticks, Option<Ticks>, String)>) {
         let (dir, voice, rate) = (self.made_dir(), self.speech.voice.clone(), self.speech.rate);
         self.background(
-            "Membuat suara dari teks".into(),
+            self.t(S::MakeVoiceFromText).into(),
             move |_, j| {
                 let n = items.len();
                 let mut out = vec![];
@@ -201,7 +202,7 @@ impl App {
             ids.extend(self.run_merged(Command::AddClip { media: id, track: None, start: Some(secs(at)), src_in: None, src_out: None }, key.clone()).and_then(|v| v["clip"].as_u64()));
         }
         if !ids.is_empty() {
-            self.editor.lock().unwrap().relabel("Tambah suara");
+            self.editor.lock().unwrap().relabel(self.t(S::AddVoiceUndo));
         }
         self.seal();
         if !ids.is_empty() {
@@ -250,19 +251,19 @@ impl App {
         let subs = self.subtitles();
         modal(ctx, "izin-terjemah").show(ctx, |ui| {
             super::theme::fit(ui, 420.0);
-            ui.heading("Izinkan pengiriman?");
-            ui.label(format!("Teks dari {} baris subtitle dikirim ke {} untuk diterjemahkan ke bahasa {}.", subs.len(), cl.provider.receiver(), self.translate_to));
-            ui.label("Video, suara, dan nama file tidak ikut dikirim.");
+            ui.heading(self.t(S::AllowSend));
+            ui.label(self.tf3(S::SendPermission, subs.len(), cl.provider.receiver(), self.translate_to.clone()));
+            ui.label(self.t(S::NothingElseSent));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let c = pal(ui.ctx());
-                if ui.add(egui::Button::new(bold("Izinkan dan terjemahkan").color(c.on_accent)).fill(c.accent)).clicked() {
+                if ui.add(egui::Button::new(bold(self.t(S::AllowAndTranslate)).color(c.on_accent)).fill(c.accent)).clicked() {
                     self.ask_translate = false;
                     let (to, two) = (self.translate_to.clone(), self.translate_two);
                     // Untuk dua bahasa, hanya baris pertama yang diterjemahkan ulang.
                     let ids: Vec<(u64, String)> = subs.iter().map(|s| (s.0, if two { s.3.lines().next().unwrap_or("").to_string() } else { s.3.clone() })).collect();
                     self.background(
-                        format!("Menerjemahkan ke {to}"),
+                        self.tf1(S::TranslateToBackground, to.clone()),
                         move |_, j| {
                             let lines: Vec<String> = ids.iter().map(|x| x.1.clone()).collect();
                             let v = crate::translate::translate(&cl, &lines, &to, &j.cancel, &|p| j.set(p))?;
@@ -271,7 +272,7 @@ impl App {
                         Msg::Translated,
                     );
                 }
-                if ui.button("Batal").clicked() {
+                if ui.button(self.t(S::Cancel)).clicked() {
                     self.ask_translate = false;
                 }
             });
@@ -282,8 +283,8 @@ impl App {
             Ok(v) => {
                 let commands: Vec<Command> = v.into_iter().filter(|(id, _)| self.p.clip(*id).is_some()).map(|(clip, t)| Command::SetText { clip, set: TextPatch { text: Some(t), ..Default::default() } }).collect();
                 let n = commands.len();
-                if n > 0 && self.run(Command::Batch { label: "Terjemahkan subtitle".into(), commands, atomic: true }).is_some() {
-                    self.say(format!("{n} baris diterjemahkan"));
+                if n > 0 && self.run(Command::Batch { label: self.t(S::TranslatedBatch).into(), commands, atomic: true }).is_some() {
+                    self.say(self.tf1(S::LinesTranslated, n));
                 }
             }
             Err(e) => self.fail(e),

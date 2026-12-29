@@ -1,5 +1,6 @@
 //! Dialog ekspor dan pengaturan.
 use super::App;
+use super::lang::S;
 use super::theme::{bold, modal, pal};
 use crate::export::{Codec, Engine, Progress, SIZES, Settings, canvas, engines, estimate_bytes, free_bytes, human, recommended_kbps, run, run_audio};
 use crate::model::*;
@@ -427,6 +428,15 @@ impl App {
                 for (id, l) in [("dark", "Gelap"), ("light", "Terang"), ("system", if crate::sistem::PONSEL { "Ikuti HP" } else { "Ikuti Windows" })] {
                     if ui.selectable_label(self.settings.theme == id, l).clicked() {
                         self.set_theme(ctx, id);
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label(self.t(S::UiLanguage));
+                for (id, key) in [("id", S::Indonesian), ("en", S::English)] {
+                    if ui.selectable_label(self.settings.ui_language == id, self.t(key)).clicked() {
+                        self.settings.ui_language = id.into();
+                        self.save_settings();
                     }
                 }
             });

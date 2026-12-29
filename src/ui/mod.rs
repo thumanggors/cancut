@@ -9,6 +9,7 @@ mod home;
 mod inspector;
 mod jobs;
 mod konversi;
+mod lang;
 mod naskah;
 mod panels;
 mod pohon;

@@ -1,5 +1,6 @@
 //! Pembaruan otomatis di layar: cek dan unduh di latar, lalu tawarkan pemasangan.
 //! CanCut Windows dan HP memperbarui dirinya masing-masing dari alamat yang sama.
+use super::lang::S;
 use super::theme::{bold, fit, modal, pal};
 use super::{App, Msg};
 use crate::sistem::PONSEL;
@@ -92,7 +93,7 @@ impl App {
     pub(crate) fn update_pill(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
         if let Stage::Ready(r, _) = &self.updates.stage {
-            let t = if self.small { format!("{} {}", ic::DOWNLOAD_SIMPLE, r.version) } else { format!("{} Versi {} siap", ic::DOWNLOAD_SIMPLE, r.version) };
+            let t = if self.small { self.tf2(S::VersionReadyShort, ic::DOWNLOAD_SIMPLE, r.version.clone()) } else { self.tf2(S::VersionReadyLong, ic::DOWNLOAD_SIMPLE, r.version.clone()) };
             if ui.add(egui::Button::new(RichText::new(t).color(c.accent)).stroke(egui::Stroke::new(1.0, c.accent))).clicked() {
                 self.updates.open = true;
             }
@@ -100,13 +101,13 @@ impl App {
     }
     pub(crate) fn update_settings(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(bold("Pembaruan"));
+        ui.label(bold(self.t(S::Updates)));
         let busy = matches!(self.updates.stage, Stage::Checking | Stage::Downloading(_));
         ui.horizontal_wrapped(|ui| {
-            ui.label("Alamat");
+            ui.label(self.t(S::Address));
             let hint = if update::default_address().is_empty() { "https://github.com/NAMA/PROYEK" } else { update::default_address() };
             let r = ui.add(egui::TextEdit::singleline(&mut self.settings.update_url).desired_width(270f32.min(ui.available_width() - 12.0)).hint_text(hint));
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Alamat pembaruan"));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::UpdateAddress)));
             if r.changed() && matches!(self.updates.stage, Stage::Failed(_) | Stage::Latest) {
                 self.updates.stage = Stage::Idle;
             }
@@ -114,25 +115,26 @@ impl App {
                 self.save_settings();
             }
             let can = !self.update_address().is_empty();
-            if ui.add_enabled(!busy && can, egui::Button::new("Cek sekarang")).on_disabled_hover_text(if busy { "Sedang berjalan" } else { "Isi alamat pembaruan dulu" }).clicked() {
+            if ui.add_enabled(!busy && can, egui::Button::new(self.t(S::CheckNow))).on_disabled_hover_text(if busy { self.t(S::Running) } else { self.t(S::FillAddressFirst) }).clicked() {
                 self.save_settings();
                 self.check_update();
             }
         });
-        if ui.checkbox(&mut self.settings.auto_update, if PONSEL { "Cek dan unduh versi baru otomatis" } else { "Perbarui otomatis (dipasang saat CanCut ditutup)" }).changed() {
+        let auto = if PONSEL { self.t(S::AutoUpdatePhone) } else { self.t(S::AutoUpdateDesktop) };
+        if ui.checkbox(&mut self.settings.auto_update, auto).changed() {
             self.save_settings();
         }
         let (t, col) = match &self.updates.stage {
-            _ if self.update_address().is_empty() => ("Belum aktif: isi alamat tempat versi baru CanCut disimpan.".into(), c.dim),
-            Stage::Idle => ("Belum dicek.".into(), c.dim),
-            Stage::Checking => ("Mengecek versi baru…".into(), c.dim),
-            Stage::Downloading(v) => (format!("Mengunduh versi {v}…"), c.dim),
-            Stage::Latest => (format!("CanCut {VERSION} adalah versi terbaru."), c.ok),
+            _ if self.update_address().is_empty() => (self.t(S::NotActive).into(), c.dim),
+            Stage::Idle => (self.t(S::NotChecked).into(), c.dim),
+            Stage::Checking => (self.t(S::CheckingNewVersion).into(), c.dim),
+            Stage::Downloading(v) => (self.tf1(S::DownloadingVersion, v), c.dim),
+            Stage::Latest => (self.tf1(S::LatestVersion, VERSION), c.ok),
             Stage::Failed(e) => (e.clone(), c.danger),
-            Stage::Ready(r, _) => (format!("Versi {} sudah diunduh.", r.version), c.ok),
+            Stage::Ready(r, _) => (self.tf1(S::VersionDownloaded, r.version.clone()), c.ok),
         };
         ui.horizontal(|ui| {
-            if matches!(self.updates.stage, Stage::Ready(..)) && ui.button("Lihat").clicked() {
+            if matches!(self.updates.stage, Stage::Ready(..)) && ui.button(self.t(S::View)).clicked() {
                 self.updates.open = true;
                 self.show_settings = false;
             }
@@ -148,19 +150,19 @@ impl App {
         let mut go = false;
         let m = modal(ctx, "pembaruan").show(ctx, |ui| {
             fit(ui, 440.0);
-            ui.heading(format!("CanCut {} siap dipasang", r.version));
-            ui.label(RichText::new(format!("Versi sekarang {VERSION}. Proyek dan pengaturan tetap tersimpan.")).color(c.dim));
+            ui.heading(self.tf1(S::CanCutReadyInstall, r.version.clone()));
+            ui.label(RichText::new(self.tf1(S::CurrentVersionNote, VERSION)).color(c.dim));
             if !r.notes.is_empty() {
                 ui.add_space(4.0);
                 egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| ui.label(&r.notes));
             }
             if !PONSEL && self.settings.auto_update {
-                ui.label(RichText::new("Bila memilih Nanti, versi ini dipasang saat CanCut ditutup.").color(c.dim).small());
+                ui.label(RichText::new(self.t(S::LaterInstallOnClose)).color(c.dim).small());
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                go = ui.add(egui::Button::new(bold(if PONSEL { "Pasang" } else { "Pasang dan buka ulang" }).color(c.on_accent)).fill(c.accent)).clicked();
-                ui.button("Nanti").clicked()
+                go = ui.add(egui::Button::new(bold(if PONSEL { self.t(S::Install) } else { self.t(S::InstallRestart) }).color(c.on_accent)).fill(c.accent)).clicked();
+                ui.button(self.t(S::Later)).clicked()
             })
             .inner
         });
@@ -168,7 +170,7 @@ impl App {
             self.updates.open = false;
         }
         if go && self.export.running() {
-            self.fail("Ekspor masih berjalan. Tunggu selesai, lalu pasang pembaruan.");
+            self.fail(self.t(S::ExportStillRunning));
         } else if go {
             self.updates.open = false;
             // Android mengganti aplikasinya tanpa menunggu, jadi proyek disimpan lebih dulu.
@@ -181,7 +183,7 @@ impl App {
                     self.updates.stage = Stage::Idle;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
-                Ok(false) => self.say(if PONSEL { "CanCut menutup sebentar saat versi baru dipasang, lalu bisa dibuka lagi. Bila Android bertanya, setujui pemasangannya." } else { "Installer dibuka. Ikuti langkahnya untuk memasang versi baru." }),
+                Ok(false) => self.say(if PONSEL { self.t(S::CloseBrieflyNote) } else { self.t(S::InstallerOpenedNote) }),
                 Err(e) => {
                     if !path.exists() {
                         self.updates.stage = Stage::Idle;

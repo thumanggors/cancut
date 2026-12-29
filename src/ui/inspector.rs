@@ -1,5 +1,6 @@
 //! Panel kanan: pengaturan klip terpilih, atau detail proyek bila tidak ada yang dipilih.
 use super::cards::{Card, clip_name};
+use super::lang::S;
 use super::theme::{Palette, bold, pal, segments, tabs};
 use super::{App, Goal, Pick, Side, Tab, clock};
 use crate::commands::{ClipPatch, Command, TextPatch};
@@ -112,13 +113,13 @@ impl App {
         tabs(ui, &v, &mut self.side, 12.5);
         ui.separator();
         ui.horizontal(|ui| {
-            ui.add(egui::Label::new(RichText::new(clip_name(&p, &cl)).color(c.dim).small()).truncate()).on_hover_text(format!("{} sampai {} · {:.2} dtk", clock(cl.start), clock(cl.end()), secs(cl.duration())));
+            ui.add(egui::Label::new(RichText::new(clip_name(&p, &cl)).color(c.dim).small()).truncate()).on_hover_text(self.tf3(S::ClipRangeHover, clock(cl.start), clock(cl.end()), secs(cl.duration())));
         });
         if self.selection.len() > 1 {
-            note(ui, &format!("{} klip dipilih. Pengaturan ini untuk klip pertama.", self.selection.len()));
+            note(ui, &self.tf1(S::ClipsSelectedFirst, self.selection.len()));
         }
         if t.locked {
-            ui.label(RichText::new("Track ini terkunci").color(c.dim));
+            ui.label(RichText::new(self.t(S::TrackLocked)).color(c.dim));
             return;
         }
         let pages: &[&str] = match self.side {
@@ -170,7 +171,7 @@ impl App {
     /// Detail proyek, tampil saat tidak ada klip yang dipilih.
     fn details(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(bold("Detail").size(13.0));
+        ui.label(bold(self.t(S::Details)).size(13.0));
         ui.separator();
         let canvas = |fps, background, background_blur| Command::SetCanvas { ratio: None, follow: None, fps, background, background_blur };
         let line = |ui: &mut egui::Ui, l: &str, f: &mut dyn FnMut(&mut egui::Ui)| {
@@ -183,29 +184,29 @@ impl App {
             });
         };
         let p = self.p.clone();
-        line(ui, "Nama", &mut |ui| {
+        line(ui, self.t(S::Name), &mut |ui| {
             ui.add(egui::Label::new(&p.name).truncate());
         });
-        line(ui, "Durasi", &mut |ui| {
+        line(ui, self.t(S::DurationLabel), &mut |ui| {
             ui.label(clock(p.duration()));
         });
-        line(ui, "Isi", &mut |ui| {
-            ui.label(format!("{} media, {} klip", p.media.len(), p.clips().count()));
+        line(ui, self.t(S::Contents), &mut |ui| {
+            ui.label(self.tf2(S::MediaClipsCount, p.media.len(), p.clips().count()));
         });
-        line(ui, "Simpan", &mut |ui| {
-            ui.label(format!("Otomatis, di {} ini", crate::sistem::PERANGKAT));
+        line(ui, self.t(S::Saved), &mut |ui| {
+            ui.label(self.tf1(S::SavedAuto, crate::sistem::PERANGKAT));
         });
-        line(ui, "Ruang warna", &mut |ui| {
+        line(ui, self.t(S::ColorSpace), &mut |ui| {
             ui.label("SDR, Rec.709");
         });
-        line(ui, "Proxy", &mut |ui| {
-            ui.label(if self.settings.proxy { "Menyala, ekspor memakai file asli" } else { "Mati, pratinjau lebih tajam" });
+        line(ui, self.t(S::Proxy), &mut |ui| {
+            ui.label(if self.settings.proxy { self.t(S::ProxyOn) } else { self.t(S::ProxyOff) });
         });
         ui.separator();
-        ui.label(RichText::new("Rasio aspek").color(c.dim));
+        ui.label(RichText::new(self.t(S::AspectRatio)).color(c.dim));
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-            if ui.selectable_label(p.follow, "Asli").on_hover_text("Mengikuti ukuran klip pertama").clicked() {
+            if ui.selectable_label(p.follow, self.t(S::Original)).on_hover_text(self.t(S::FollowFirstClip)).clicked() {
                 self.set_ratio(None);
             }
             for r in Ratio::ALL {
@@ -215,7 +216,7 @@ impl App {
             }
         });
         self.ratio_custom(ui);
-        line(ui, "FPS proyek", &mut |ui| {
+        line(ui, self.t(S::ProjectFps), &mut |ui| {
             for f in FPS {
                 if ui.selectable_label(p.fps == f, f.to_string()).clicked() {
                     self.run(canvas(Some(f), None, None));
@@ -223,20 +224,20 @@ impl App {
             }
         });
         let mut b = p.background;
-        line(ui, "Warna latar", &mut |ui| {
+        line(ui, self.t(S::BackgroundColor), &mut |ui| {
             if ui.color_edit_button_srgb(&mut b).changed() {
                 self.run_merged(canvas(None, Some(b), None), Some("latar".into()));
             }
         });
         let mut k = p.background_blur;
-        let (ch, end) = row(ui, "Latar buram", &mut k, 0.0..=1.0, Unit::Percent);
+        let (ch, end) = row(ui, self.t(S::BackgroundBlur), &mut k, 0.0..=1.0, Unit::Percent);
         if ch {
             self.run_merged(canvas(None, None, Some(k)), Some("latar-buram".into()));
         }
         if end {
             self.seal();
         }
-        note(ui, "Latar buram mengisi tepi kosong dengan gambar klip utama.");
+        note(ui, self.t(S::BackgroundBlurNote));
     }
 
     /// Slider properti dengan tombol keyframe.
@@ -250,8 +251,8 @@ impl App {
         ui.horizontal(|ui| {
             let col = if on { c.accent } else if keys.is_some() { c.text } else { c.dim };
             let b = ui.add(egui::Button::new(RichText::new(ic::DIAMOND).color(col).size(13.0)).frame(false));
-            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Keyframe {}", p.label())));
-            if b.on_hover_text(if on { "Hapus keyframe di sini" } else { "Pasang keyframe di garis putar" }).clicked() {
+            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.tf1(S::KeyframeName, p.label())));
+            if b.on_hover_text(if on { self.t(S::RemoveKeyframeHere) } else { self.t(S::PlaceKeyframe) }).clicked() {
                 self.run(if on { Command::RemoveKeyframe { clip: cl.id, prop: p, at: Some(secs(at)) } } else { Command::SetKeyframe { clip: cl.id, prop: p, at: secs(at), value: v, ease: Ease::Smooth } });
             }
             let (ch, end) = row(ui, p.label(), &mut v, range, unit);
@@ -270,7 +271,8 @@ impl App {
             return;
         }
         let c = pal(ui.ctx());
-        section(ui, "Grafik keyframe", true, |ui| {
+        let keyframe_graph = self.t(S::KeyframeGraph);
+        section(ui, keyframe_graph, true, |ui| {
             let id = egui::Id::unique(("grafik", cl.id, v.len() > 1));
             let (mut p, mut i) = ui.data(|d| d.get_temp::<(Prop, usize)>(id)).filter(|x| v.contains(&x.0)).unwrap_or((v[0], 0));
             if v.len() > 1 {
@@ -283,7 +285,7 @@ impl App {
             let mut keys = cl.keys[&p].clone();
             i = i.min(keys.len() - 1);
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 120.0), Sense::click_and_drag());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Grafik keyframe"));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, keyframe_graph));
             let paint = ui.painter_at(r);
             paint.rect_filled(r, 6, c.bg);
             let g = r.shrink(12.0);
@@ -314,13 +316,14 @@ impl App {
                     self.seek(cl.start + keys[i].t);
                 }
             }
+            let change_keyframe: String = self.t(S::BatchChangeKeyframe).into();
             let put = |cl: u64, from: Key, to: Key, start: Ticks| {
                 let mut commands = vec![];
                 if from.t != to.t {
                     commands.push(Command::RemoveKeyframe { clip: cl, prop: p, at: Some(secs(start + from.t)) });
                 }
                 commands.push(Command::SetKeyframe { clip: cl, prop: p, at: secs(start + to.t), value: to.v, ease: to.ease });
-                Command::Batch { label: "Ubah keyframe".into(), commands, atomic: true }
+                Command::Batch { label: change_keyframe.clone(), commands, atomic: true }
             };
             if resp.dragged()
                 && let Some(q) = resp.interact_pointer_pos()
@@ -339,7 +342,7 @@ impl App {
                 self.seal();
             }
             ui.horizontal(|ui| {
-                ui.label("Gerak setelah titik");
+                ui.label(self.t(S::MotionAfterPoint));
                 let mut e = keys[i].ease;
                 egui::ComboBox::from_id_salt("cara-gerak").width(120.0).selected_text(e.label()).show_ui(ui, |ui| {
                     for k in Ease::ALL {
@@ -349,9 +352,9 @@ impl App {
                 if e != keys[i].ease {
                     self.run(put(cl.id, keys[i], Key { ease: e, ..keys[i] }, cl.start));
                 }
-                if keys.len() > 2 && ui.button("Pakai untuk semua").clicked() {
+                if keys.len() > 2 && ui.button(self.t(S::UseForAll)).clicked() {
                     let commands = keys.iter().map(|k| Command::SetKeyframe { clip: cl.id, prop: p, at: secs(cl.start + k.t), value: k.v, ease: e }).collect();
-                    self.run(Command::Batch { label: "Gerak keyframe".into(), commands, atomic: true });
+                    self.run(Command::Batch { label: self.t(S::BatchMotionKeyframe).into(), commands, atomic: true });
                 }
             });
             ui.data_mut(|d| d.insert_temp(id, (p, i)));
@@ -375,7 +378,7 @@ impl App {
         if text || still {
             let mut v = secs(cl.duration()) as f32;
             let max = v.max(15.0);
-            let (ch, end) = row(ui, "Lama tampil", &mut v, 0.1..=max, Unit::Seconds);
+            let (ch, end) = row(ui, self.t(S::ShowDuration), &mut v, 0.1..=max, Unit::Seconds);
             if ch {
                 // Klip sesudahnya di track video ikut bergeser.
                 let ripple = self.p.find(cl.id).is_some_and(|(t, _)| t.kind == TrackKind::Video);
@@ -385,31 +388,33 @@ impl App {
                 self.seal();
             }
         }
-        section(ui, "Posisi dan ukuran", true, |ui| {
+        let position_size = self.t(S::PositionAndSize);
+        section(ui, position_size, true, |ui| {
             self.prop(ui, cl, Prop::Scale, 0.05..=4.0, Unit::Percent);
             self.prop(ui, cl, Prop::X, -1.0..=1.0, Unit::Percent);
             self.prop(ui, cl, Prop::Y, -1.0..=1.0, Unit::Percent);
             self.prop(ui, cl, Prop::Rotation, -180.0..=180.0, Unit::Degrees);
             ui.horizontal_wrapped(|ui| {
-                if !text && ui.button("Penuhi kanvas").clicked() {
+                if !text && ui.button(self.t(S::FillCanvas)).clicked() {
                     let m = cl.media_id().and_then(|m| self.p.media(m)).map_or(1.0, |m| m.width as f32 / m.height.max(1) as f32);
                     let (w, h) = crate::scene::fitted(self.p.ratio.aspect() as f32, m, cl.crop);
                     self.patch(cl.id, ClipPatch { scale: Some(1.0 / w.min(h)), x: Some(0.0), y: Some(0.0), ..d() }, "penuhi");
                     self.seal();
                 }
-                if ui.button("Atur ulang").clicked() {
+                if ui.button(self.t(S::Reset)).clicked() {
                     let commands = Prop::PLACE.iter().map(|p| Command::RemoveKeyframe { clip: cl.id, prop: *p, at: None }).chain([Command::SetClip { clip: cl.id, set: ClipPatch { x: Some(0.0), y: Some(0.0), scale: Some(1.0), rotation: Some(0.0), opacity: Some(1.0), flip_h: Some(false), flip_v: Some(false), crop: Some(Crop::default()), ..d() } }]).collect();
-                    self.run(Command::Batch { label: "Atur ulang posisi".into(), commands, atomic: true });
+                    self.run(Command::Batch { label: self.t(S::ResetPositionBatch).into(), commands, atomic: true });
                 }
-                if video && ui.button(format!("{} Bingkai otomatis", ic::USER_FOCUS)).on_hover_text("Kamera mengikuti orang atau objek yang bergerak. Pilih dulu rasio kanvasnya, misalnya 9:16.").clicked() {
+                if video && ui.button(format!("{} {}", ic::USER_FOCUS, self.t(S::AutoFrame))).on_hover_text(self.t(S::AutoFrameHover)).clicked() {
                     self.reframe(cl.id);
                 }
             });
         });
-        section(ui, "Campuran", true, |ui| {
+        let blend = self.t(S::Blend);
+        section(ui, blend, true, |ui| {
             let mut b = cl.blend;
             ui.horizontal(|ui| {
-                ui.label("Mode");
+                ui.label(self.t(S::Mode));
                 egui::ComboBox::from_id_salt("campuran").width(ui.available_width() - 10.0).selected_text(b.label()).show_ui(ui, |ui| {
                     for k in Blend::ALL {
                         ui.selectable_value(&mut b, *k, k.label());
@@ -422,94 +427,101 @@ impl App {
             self.prop(ui, cl, Prop::Opacity, 0.0..=1.0, Unit::Percent);
         });
         if video {
-            section(ui, "Stabilisasi", false, |ui| {
+            let stabilization = self.t(S::Stabilization);
+            section(ui, stabilization, false, |ui| {
                 ui.horizontal(|ui| {
-                    for (l, v) in [("Mati", 0.0), ("Ringan", 0.35), ("Sedang", 0.65), ("Kuat", 1.0)] {
+                    for (l, v) in [(self.t(S::StabilizationOff), 0.0), (self.t(S::StabilizationLight), 0.35), (self.t(S::StabilizationMedium), 0.65), (self.t(S::StabilizationStrong), 1.0)] {
                         if ui.selectable_label((cl.stabilize - v).abs() < 0.01, l).clicked() {
                             self.run(Command::SetClip { clip: cl.id, set: ClipPatch { stabilize: Some(v), ..d() } });
                         }
                     }
                 });
-                self.value(ui, cl.id, "Kekuatan", cl.stabilize, 0.0..=1.0, Unit::Percent, |v| ClipPatch { stabilize: Some(v), ..d() });
+                self.value(ui, cl.id, self.t(S::Strength), cl.stabilize, 0.0..=1.0, Unit::Percent, |v| ClipPatch { stabilize: Some(v), ..d() });
                 if cl.stabilize > 0.0
                     && let Some(a) = &asset
                 {
                     crate::analysis::stabilize(&self.lib, a);
                     if a.motion.read().unwrap().is_none() {
-                        note(ui, "Sedang membaca gerak kamera…");
+                        note(ui, self.t(S::ReadingMotion));
                     }
                 }
             });
         }
         self.graph(ui, cl, &Prop::PLACE);
         if video || matches!(cl.content, Content::Group(_)) {
-            section(ui, "Buram gerak", cl.motion_blur > 0.0, |ui| {
-                self.value(ui, cl.id, "Kuat buram", cl.motion_blur, 0.0..=1.0, Unit::Percent, |v| ClipPatch { motion_blur: Some(v), ..d() });
-                note(ui, "Terlihat pada klip yang dipercepat atau digerakkan keyframe.");
+            let motion_blur = self.t(S::MotionBlur);
+            section(ui, motion_blur, cl.motion_blur > 0.0, |ui| {
+                self.value(ui, cl.id, self.t(S::MotionBlur), cl.motion_blur, 0.0..=1.0, Unit::Percent, |v| ClipPatch { motion_blur: Some(v), ..d() });
+                note(ui, self.t(S::MotionBlurNote));
             });
         }
         if asset.is_some() {
-            section(ui, "Cahaya", cl.relight.is_some(), |ui| self.light(ui, cl));
+            let light = self.t(S::Light);
+            section(ui, light, cl.relight.is_some(), |ui| self.light(ui, cl));
         }
         if !text {
-            section(ui, "Perbaiki gambar", false, |ui| {
-                if ui.button(format!("{} Perbaiki sekali klik", ic::MAGIC_WAND)).on_hover_text("Warna otomatis, noise diredam, dan sedikit dipertajam").clicked() {
+            let fix_picture = self.t(S::FixPicture);
+            section(ui, fix_picture, false, |ui| {
+                if ui.button(format!("{} {}", ic::MAGIC_WAND, self.t(S::FixOneClick))).on_hover_text(self.t(S::FixOneClickHover)).clicked() {
                     let color = ColorAdj { sharpen: 0.25, ..cl.color };
                     let commands = vec![Command::SetClip { clip: cl.id, set: ClipPatch { color: Some(color), denoise_video: Some(if video { 0.35 } else { 0.0 }), ..d() } }, Command::AutoColor { clip: cl.id }];
-                    self.run(Command::Batch { label: "Perbaiki gambar".into(), commands, atomic: true });
+                    self.run(Command::Batch { label: self.t(S::FixPicture).into(), commands, atomic: true });
                 }
-                self.value(ui, cl.id, "Redam noise", cl.denoise_video, 0.0..=1.0, Unit::Percent, |v| ClipPatch { denoise_video: Some(v), ..d() });
-                if video && ui.button("Hilangkan kedip lampu").on_hover_text("Meratakan terang yang naik turun karena lampu atau layar. Hasilnya file baru.").clicked() {
+                self.value(ui, cl.id, self.t(S::ReduceNoise), cl.denoise_video, 0.0..=1.0, Unit::Percent, |v| ClipPatch { denoise_video: Some(v), ..d() });
+                if video && ui.button(self.t(S::RemoveFlicker)).on_hover_text(self.t(S::RemoveFlickerHover)).clicked() {
                     self.derive(cl.id, Kind::Deflicker);
                 }
             });
-            section(ui, "Crop", false, |ui| {
+            let crop = self.t(S::Crop);
+            section(ui, crop, false, |ui| {
                 let k = cl.crop;
-                for (l, v, i) in [("Kiri", k.left, 0), ("Kanan", k.right, 1), ("Atas", k.top, 2), ("Bawah", k.bottom, 3)] {
-                    self.value(ui, cl.id, &format!("Crop {}", l.to_lowercase()), v, 0.0..=0.9, Unit::Percent, |v| {
+                for (l, v, i) in [(self.t(S::LeftAlign), k.left, 0), (self.t(S::RightAlign), k.right, 1), (self.t(S::Up), k.top, 2), (self.t(S::Down), k.bottom, 3)] {
+                    self.value(ui, cl.id, &self.tf1(S::CropSide, l), v, 0.0..=0.9, Unit::Percent, |v| {
                         let mut n = k;
                         *[&mut n.left, &mut n.right, &mut n.top, &mut n.bottom][i] = v;
                         ClipPatch { crop: Some(n), ..d() }
                     });
                 }
-                if ui.selectable_label(cl.transform.flip_h, format!("{} Balik kiri-kanan", ic::FLIP_HORIZONTAL)).clicked() {
+                if ui.selectable_label(cl.transform.flip_h, format!("{} {}", ic::FLIP_HORIZONTAL, self.t(S::FlipHorizontal))).clicked() {
                     self.patch(cl.id, ClipPatch { flip_h: Some(!cl.transform.flip_h), ..d() }, "balik");
                     self.seal();
                 }
-                if ui.selectable_label(cl.transform.flip_v, format!("{} Balik atas-bawah", ic::FLIP_VERTICAL)).clicked() {
+                if ui.selectable_label(cl.transform.flip_v, format!("{} {}", ic::FLIP_VERTICAL, self.t(S::FlipVertical))).clicked() {
                     self.patch(cl.id, ClipPatch { flip_v: Some(!cl.transform.flip_v), ..d() }, "balik-tegak");
                     self.seal();
                 }
             });
         }
-        section(ui, "Fade gambar", false, |ui| {
+        let fade_picture = self.t(S::FadePicture);
+        section(ui, fade_picture, false, |ui| {
             let m = (secs(cl.duration()) as f32).min(10.0);
-            self.value(ui, cl.id, "Muncul", secs(cl.video_fade_in) as f32, 0.0..=m, Unit::Seconds, |v| ClipPatch { video_fade_in: Some(v as f64), ..d() });
-            self.value(ui, cl.id, "Menghilang", secs(cl.video_fade_out) as f32, 0.0..=m, Unit::Seconds, |v| ClipPatch { video_fade_out: Some(v as f64), ..d() });
+            self.value(ui, cl.id, self.t(S::FadeIn), secs(cl.video_fade_in) as f32, 0.0..=m, Unit::Seconds, |v| ClipPatch { video_fade_in: Some(v as f64), ..d() });
+            self.value(ui, cl.id, self.t(S::FadeOut), secs(cl.video_fade_out) as f32, 0.0..=m, Unit::Seconds, |v| ClipPatch { video_fade_out: Some(v as f64), ..d() });
         });
-        section(ui, "Pelacakan dan kunci kamera", text || !cl.trackers.is_empty(), |ui| {
+        let tracking = self.t(S::Tracking);
+        section(ui, tracking, text || !cl.trackers.is_empty(), |ui| {
             if video {
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(format!("{} Lacak objek", ic::CROSSHAIR)).on_hover_text("Lalu tarik kotak di pratinjau").clicked() {
+                    if ui.button(format!("{} {}", ic::CROSSHAIR, self.t(S::TrackObject))).on_hover_text(self.t(S::TrackObjectHover)).clicked() {
                         self.into_clip(cl);
                         self.player.pause();
                         self.pick = Pick::Track(cl.id, Goal::Follow);
                     }
-                    if ui.button(format!("{} Lacak wajah", ic::SMILEY)).clicked() {
+                    if ui.button(format!("{} {}", ic::SMILEY, self.t(S::TrackFace))).clicked() {
                         self.lock_face(cl, false);
                     }
                 });
                 for t in &cl.trackers {
                     ui.horizontal(|ui| {
-                        ui.label(format!("{} ({:.1} dtk)", t.name, t.samples.last().zip(t.samples.first()).map_or(0.0, |(b, a)| secs(b.t - a.t))));
-                        if ui.button("Tempel teks").on_hover_text("Tambah teks yang mengikuti objek ini").clicked() {
+                        ui.label(self.tf2(S::TrackDuration, t.name.clone(), t.samples.last().zip(t.samples.first()).map_or(0.0, |(b, a)| secs(b.t - a.t))));
+                        if ui.button(self.t(S::AttachText)).on_hover_text(self.t(S::AttachTextHover)).clicked() {
                             let s = secs(cl.start);
                             if let Some(id) = self.run(Command::AddText { text: "Teks".into(), start: s, duration: secs(cl.duration()), track: None, style: TextPatch { size: Some(0.06), ..Default::default() }, x: 0.0, y: 0.0 }).and_then(|v| v["clip"].as_u64()) {
                                 self.run(Command::SetClip { clip: id, set: ClipPatch { follow: Some(Some(Follow { clip: cl.id, tracker: t.id })), ..d() } });
                                 self.selection = vec![id];
                             }
                         }
-                        if ui.button(ic::TRASH).on_hover_text("Hapus pelacak").clicked() {
+                        if ui.button(ic::TRASH).on_hover_text(self.t(S::DeleteTracker)).clicked() {
                             self.run(Command::RemoveTracker { clip: cl.id, tracker: t.id });
                         }
                     });
@@ -525,9 +537,9 @@ impl App {
             if !tr.is_empty() {
                 let cur = cl.follow.and_then(|f| tr.iter().find(|t| t.1 == f.tracker)).map_or("Tidak", |t| &t.2);
                 ui.horizontal(|ui| {
-                    ui.label("Ikuti objek");
+                    ui.label(self.t(S::FollowObject));
                     egui::ComboBox::from_id_salt("ikuti").selected_text(cur).show_ui(ui, |ui| {
-                        if ui.selectable_label(cl.follow.is_none(), "Tidak").clicked() {
+                        if ui.selectable_label(cl.follow.is_none(), self.t(S::FollowNone)).clicked() {
                             self.run(Command::SetClip { clip: cl.id, set: ClipPatch { follow: Some(None), ..d() } });
                         }
                         for (c, t, n) in &tr {
@@ -539,13 +551,14 @@ impl App {
                 });
             }
             if text && tr.is_empty() {
-                note(ui, "Lacak objek di sebuah klip video dulu, lalu teks ini bisa mengikutinya.");
+                note(ui, self.t(S::TrackFirstNote));
             }
         });
         if text && !cl.text().is_some_and(super::cards::is_sticker) {
-            section(ui, "Teks jadi suara", false, |ui| {
+            let text_to_voice = self.t(S::TextToVoice);
+            section(ui, text_to_voice, false, |ui| {
                 let ok = self.voice_picker(ui);
-                if ui.add_enabled(ok, egui::Button::new(format!("{} Bacakan teks ini", ic::SPEAKER_HIGH))).clicked()
+                if ui.add_enabled(ok, egui::Button::new(format!("{} {}", ic::SPEAKER_HIGH, self.t(S::SpeakThisText)))).clicked()
                     && let Some(t) = cl.text()
                 {
                     self.speak(vec![(cl.start, None, t.text.clone())]);
@@ -559,8 +572,8 @@ impl App {
         let d = Default::default;
         if cl.media_id().is_some() {
             let mut b = cl.remove_bg;
-            ui.label(bold("Hapus latar otomatis"));
-            if ui.checkbox(&mut b, "Sisakan orangnya saja").on_hover_text("Dikerjakan di perangkat ini. Paling baik untuk orang yang terlihat jelas.").changed() {
+            ui.label(bold(self.t(S::AutoBgRemove)));
+            if ui.checkbox(&mut b, self.t(S::KeepPerson)).on_hover_text(self.t(S::KeepPersonHover)).changed() {
                 self.patch(cl.id, ClipPatch { remove_bg: Some(b), ..d() }, "latar");
                 self.seal();
             }
@@ -568,7 +581,7 @@ impl App {
                 let mut on = cl.cutout.is_some();
                 let mut o = cl.cutout.unwrap_or(Outline { color: [255; 3], width: 0.4 });
                 ui.horizontal(|ui| {
-                    if ui.checkbox(&mut on, "Garis di sekeliling orang").changed() {
+                    if ui.checkbox(&mut on, self.t(S::OutlineAroundPerson)).changed() {
                         self.run(Command::SetClip { clip: cl.id, set: ClipPatch { cutout: Some(on.then_some(o)), ..d() } });
                     }
                     if cl.cutout.is_some() && ui.color_edit_button_srgb(&mut o.color).changed() {
@@ -576,46 +589,46 @@ impl App {
                     }
                 });
                 if cl.cutout.is_some() {
-                    self.value(ui, cl.id, "Tebal garis", o.width, 0.05..=1.0, Unit::Percent, |v| ClipPatch { cutout: Some(Some(Outline { width: v, ..o })), ..d() });
+                    self.value(ui, cl.id, self.t(S::OutlineWidth), o.width, 0.05..=1.0, Unit::Percent, |v| ClipPatch { cutout: Some(Some(Outline { width: v, ..o })), ..d() });
                 }
             }
             ui.separator();
-            ui.label(bold("Buramkan latar"));
-            self.value(ui, cl.id, "Buram latar", cl.bg_blur, 0.0..=1.0, Unit::Percent, |v| ClipPatch { bg_blur: Some(v), ..d() });
+            ui.label(bold(self.t(S::BlurBackground)));
+            self.value(ui, cl.id, self.t(S::BgBlur), cl.bg_blur, 0.0..=1.0, Unit::Percent, |v| ClipPatch { bg_blur: Some(v), ..d() });
             if cl.needs_matte()
                 && let Some(m) = cl.media_id().and_then(|m| self.p.media(m))
             {
                 let a = self.lib.asset(m);
                 crate::matte::start(&self.lib, &a);
                 if a.matte.read().unwrap().is_none() {
-                    note(ui, "Sedang memisahkan latar. Video panjang butuh waktu.");
+                    note(ui, self.t(S::SeparatingBg));
                 }
             }
             ui.separator();
             self.cut_brush(ui, cl, video);
             ui.separator();
         }
-        ui.label(bold("Chroma key").color(c.text));
+        ui.label(bold(self.t(S::ChromaKey)).color(c.text));
         let mut on = cl.chroma.is_some();
-        if ui.checkbox(&mut on, "Hapus satu warna (layar hijau)").changed() {
+        if ui.checkbox(&mut on, self.t(S::RemoveOneColor)).changed() {
             self.run(Command::SetClip { clip: cl.id, set: ClipPatch { chroma: Some(on.then(Chroma::default)), ..d() } });
         }
         if let Some(k) = cl.chroma {
             let mut col = k.color;
             ui.horizontal(|ui| {
-                ui.label("Warna");
+                ui.label(self.t(S::Color));
                 if ui.color_edit_button_srgb(&mut col).changed() {
                     self.patch(cl.id, ClipPatch { chroma: Some(Some(Chroma { color: col, ..k })), ..d() }, "warna-kunci");
                 }
-                if ui.button(format!("{} Ambil dari gambar", ic::EYEDROPPER)).clicked() {
+                if ui.button(format!("{} {}", ic::EYEDROPPER, self.t(S::PickFromImage))).clicked() {
                     self.into_clip(cl);
                     self.pick = Pick::Color(cl.id);
                 }
             });
-            self.value(ui, cl.id, "Kekuatan", k.similarity, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { similarity: v, ..k })), ..d() });
-            self.value(ui, cl.id, "Kehalusan", k.smoothness, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { smoothness: v, ..k })), ..d() });
-            self.value(ui, cl.id, "Bayangan", k.shadow, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { shadow: v, ..k })), ..d() });
-            self.value(ui, cl.id, "Buang pantulan", k.spill, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { spill: v, ..k })), ..d() });
+            self.value(ui, cl.id, self.t(S::Strength), k.similarity, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { similarity: v, ..k })), ..d() });
+            self.value(ui, cl.id, self.t(S::Smoothness), k.smoothness, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { smoothness: v, ..k })), ..d() });
+            self.value(ui, cl.id, self.t(S::Shadow), k.shadow, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { shadow: v, ..k })), ..d() });
+            self.value(ui, cl.id, self.t(S::RemoveSpill), k.spill, 0.0..=1.0, Unit::Percent, |v| ClipPatch { chroma: Some(Some(Chroma { spill: v, ..k })), ..d() });
         }
     }
 
@@ -626,7 +639,7 @@ impl App {
         let w = ((ui.available_width() - 18.0) / 4.0).floor();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            for (s, l, icon) in [(None, "Tanpa", ic::PROHIBIT), (Some(MaskShape::Linear), "Belah", ic::MINUS), (Some(MaskShape::Mirror), "Strip film", ic::EQUALS), (Some(MaskShape::Ellipse), "Elips", ic::CIRCLE), (Some(MaskShape::Rectangle), "Kotak", ic::RECTANGLE), (Some(MaskShape::Heart), "Hati", ic::HEART), (Some(MaskShape::Star), "Bintang", ic::STAR)] {
+            for (s, l, icon) in [(None, self.t(S::MaskNone), ic::PROHIBIT), (Some(MaskShape::Linear), self.t(S::MaskSplit), ic::MINUS), (Some(MaskShape::Mirror), self.t(S::MaskFilmStrip), ic::EQUALS), (Some(MaskShape::Ellipse), self.t(S::MaskEllipse), ic::CIRCLE), (Some(MaskShape::Rectangle), self.t(S::MaskBox), ic::RECTANGLE), (Some(MaskShape::Heart), self.t(S::MaskHeart), ic::HEART), (Some(MaskShape::Star), self.t(S::MaskStar), ic::STAR)] {
                 let on = cur == s;
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 54.0), Sense::click());
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, l));
@@ -643,18 +656,18 @@ impl App {
         ui.add_space(4.0);
         if let Some(m) = cl.mask {
             let set = |m: Mask| ClipPatch { mask: Some(Some(m)), ..Default::default() };
-            self.value(ui, cl.id, "Masker X", m.x, -0.5..=0.5, Unit::Percent, |v| set(Mask { x: v, ..m }));
-            self.value(ui, cl.id, "Masker Y", m.y, -0.5..=0.5, Unit::Percent, |v| set(Mask { y: v, ..m }));
+            self.value(ui, cl.id, self.t(S::MaskX), m.x, -0.5..=0.5, Unit::Percent, |v| set(Mask { x: v, ..m }));
+            self.value(ui, cl.id, self.t(S::MaskY), m.y, -0.5..=0.5, Unit::Percent, |v| set(Mask { y: v, ..m }));
             if !matches!(m.shape, MaskShape::Linear | MaskShape::Mirror) {
-                self.value(ui, cl.id, "Lebar", m.width, 0.02..=1.5, Unit::Percent, |v| set(Mask { width: v, ..m }));
+                self.value(ui, cl.id, self.t(S::Width), m.width, 0.02..=1.5, Unit::Percent, |v| set(Mask { width: v, ..m }));
             }
             if m.shape != MaskShape::Linear {
-                self.value(ui, cl.id, "Tinggi", m.height, 0.02..=1.5, Unit::Percent, |v| set(Mask { height: v, ..m }));
+                self.value(ui, cl.id, self.t(S::Height), m.height, 0.02..=1.5, Unit::Percent, |v| set(Mask { height: v, ..m }));
             }
-            self.value(ui, cl.id, "Putar masker", m.rotation, -180.0..=180.0, Unit::Degrees, |v| set(Mask { rotation: v, ..m }));
-            self.value(ui, cl.id, "Tepi halus", m.feather, 0.0..=0.5, Unit::Percent, |v| set(Mask { feather: v, ..m }));
+            self.value(ui, cl.id, self.t(S::RotateMask), m.rotation, -180.0..=180.0, Unit::Degrees, |v| set(Mask { rotation: v, ..m }));
+            self.value(ui, cl.id, self.t(S::SoftEdge), m.feather, 0.0..=0.5, Unit::Percent, |v| set(Mask { feather: v, ..m }));
             let mut inv = m.invert;
-            if ui.checkbox(&mut inv, "Balik masker").changed() {
+            if ui.checkbox(&mut inv, self.t(S::InvertMask)).changed() {
                 self.run(Command::SetClip { clip: cl.id, set: set(Mask { invert: inv, ..m }) });
             }
         }
@@ -665,14 +678,15 @@ impl App {
         let mut end = false;
         let sticker = super::cards::is_sticker(s);
         if sticker {
-            end |= row(ui, "Ukuran", &mut n.size, 0.05..=0.5, Unit::Percent).1;
+            end |= row(ui, self.t(S::Size), &mut n.size, 0.05..=0.5, Unit::Percent).1;
             ui.horizontal(|ui| {
-                ui.label("Warna");
-                ui.color_edit_button_srgb(&mut n.color).on_hover_text("Hanya untuk stiker bentuk");
+                ui.label(self.t(S::Color));
+                ui.color_edit_button_srgb(&mut n.color).on_hover_text(self.t(S::ShapeOnly));
             });
         } else {
-        let r = ui.add(egui::TextEdit::multiline(&mut n.text).desired_rows(3).desired_width(f32::INFINITY).hint_text("Tulis teks"));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Isi teks"));
+        let write_text = self.t(S::WriteText);
+        let r = ui.add(egui::TextEdit::multiline(&mut n.text).desired_rows(3).desired_width(f32::INFINITY).hint_text(write_text));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::TextContent)));
         end |= r.lost_focus();
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("huruf").width(150.0).selected_text(crate::sistem::font(&n.font)).show_ui(ui, |ui| {
@@ -680,29 +694,29 @@ impl App {
                     ui.selectable_value(&mut n.font, f.clone(), f);
                 }
             });
-            if ui.button(ic::PLUS).on_hover_text("Tambah huruf dari file .ttf atau .otf").clicked() {
+            if ui.button(ic::PLUS).on_hover_text(self.t(S::AddFontFile)).clicked() {
                 self.ask(super::Want::Font(Some(cl.id)));
             }
-            ui.toggle_value(&mut n.bold, ic::TEXT_B).on_hover_text("Tebal");
-            ui.toggle_value(&mut n.italic, ic::TEXT_ITALIC).on_hover_text("Miring");
+            ui.toggle_value(&mut n.bold, ic::TEXT_B).on_hover_text(self.t(S::Bold));
+            ui.toggle_value(&mut n.italic, ic::TEXT_ITALIC).on_hover_text(self.t(S::Italic));
         });
-        end |= row(ui, "Ukuran", &mut n.size, 0.02..=0.4, Unit::Percent).1;
-        end |= row(ui, "Jarak huruf", &mut n.spacing, -0.1..=0.6, Unit::Percent).1;
+        end |= row(ui, self.t(S::Size), &mut n.size, 0.02..=0.4, Unit::Percent).1;
+        end |= row(ui, self.t(S::LetterSpacing), &mut n.spacing, -0.1..=0.6, Unit::Percent).1;
         ui.horizontal(|ui| {
-            ui.label("Rata");
-            for (i, icon, tip) in [(0, ic::TEXT_ALIGN_LEFT, "Kiri"), (1, ic::TEXT_ALIGN_CENTER, "Tengah"), (2, ic::TEXT_ALIGN_RIGHT, "Kanan")] {
+            ui.label(self.t(S::Align));
+            for (i, icon, tip) in [(0, ic::TEXT_ALIGN_LEFT, self.t(S::LeftAlign)), (1, ic::TEXT_ALIGN_CENTER, self.t(S::CenterAlign)), (2, ic::TEXT_ALIGN_RIGHT, self.t(S::RightAlign))] {
                 ui.selectable_value(&mut n.align, i, icon).on_hover_text(tip);
             }
             ui.add_space(10.0);
-            ui.label("Warna");
+            ui.label(self.t(S::Color));
             ui.color_edit_button_srgb(&mut n.color);
         });
         ui.horizontal(|ui| {
             ui.color_edit_button_srgb(&mut n.outline_color);
-            end |= row(ui, "Garis tepi", &mut n.outline, 0.0..=0.25, Unit::Percent).1;
+            end |= row(ui, self.t(S::Outline), &mut n.outline, 0.0..=0.25, Unit::Percent).1;
         });
         }
-        ui.checkbox(&mut n.shadow, "Bayangan");
+        ui.checkbox(&mut n.shadow, self.t(S::Shadow));
         let extra = |ui: &mut egui::Ui, label: &str, v: &mut Option<[u8; 3]>, first: [u8; 3], tip: &str| {
             ui.horizontal(|ui| {
                 let mut on = v.is_some();
@@ -715,11 +729,11 @@ impl App {
             });
         };
         if !sticker {
-            extra(ui, "Gradasi", &mut n.gradient, [255, 74, 130], "Warna bagian bawah huruf");
+            extra(ui, self.t(S::Gradient), &mut n.gradient, [255, 74, 130], self.t(S::GradientTip));
         }
-        extra(ui, "Cahaya neon", &mut n.glow, [0, 150, 255], "Cahaya di sekeliling huruf");
+        extra(ui, self.t(S::NeonGlow), &mut n.glow, [0, 150, 255], self.t(S::NeonTip));
         if !sticker {
-            extra(ui, "Sorot kata", &mut n.highlight, [64, 224, 208], "Kata menyala bergantian selama klip berjalan");
+            extra(ui, self.t(S::HighlightWord), &mut n.highlight, [64, 224, 208], self.t(S::HighlightTip));
             if n.highlight.is_some() {
                 egui::ComboBox::from_id_salt("cara-sorot").width(170.0).selected_text(n.word.label()).show_ui(ui, |ui| {
                     for k in WordFx::ALL {
@@ -727,30 +741,31 @@ impl App {
                     }
                 });
             }
-            ui.checkbox(&mut n.upper, "Huruf besar semua");
+            ui.checkbox(&mut n.upper, self.t(S::AllCaps));
         }
         ui.horizontal(|ui| {
-            ui.checkbox(&mut n.background, "Kotak latar");
+            ui.checkbox(&mut n.background, self.t(S::BackgroundBox));
             if n.background {
                 ui.color_edit_button_srgb(&mut n.background_color);
             }
         });
         if !sticker {
+            let no_bubble = self.t(S::NoBubble);
             ui.horizontal(|ui| {
-                ui.label("Balon");
-                egui::ComboBox::from_id_salt("balon").width(170.0).selected_text(n.bubble.map_or("Tanpa balon", Bubble::label)).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut n.bubble, None, "Tanpa balon");
+                ui.label(self.t(S::Bubble));
+                egui::ComboBox::from_id_salt("balon").width(170.0).selected_text(n.bubble.map_or(no_bubble, Bubble::label)).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut n.bubble, None, no_bubble);
                     for k in Bubble::ALL {
                         ui.selectable_value(&mut n.bubble, Some(*k), k.label());
                     }
                 });
                 if n.bubble.is_some() && !n.background {
-                    ui.color_edit_button_srgb(&mut n.background_color).on_hover_text("Warna balon");
+                    ui.color_edit_button_srgb(&mut n.background_color).on_hover_text(self.t(S::BubbleColor));
                 }
             });
         }
         if n.background {
-            end |= row(ui, "Kepekatan", &mut n.background_opacity, 0.0..=1.0, Unit::Percent).1;
+            end |= row(ui, self.t(S::Opacity), &mut n.background_opacity, 0.0..=1.0, Unit::Percent).1;
         }
         if n != *s {
             let same_words = n.text == s.text;
@@ -763,11 +778,11 @@ impl App {
         if end {
             self.seal();
         }
-        if s.subtitle && ui.button("Pakai gaya ini untuk semua subtitle").clicked() {
+        if s.subtitle && ui.button(self.t(S::UseStyleAllSubtitles)).clicked() {
             let set = TextPatch::style_of(s);
             let pos = ClipPatch { x: Some(cl.transform.x), y: Some(cl.transform.y), ..Default::default() };
             let commands = self.p.clips().filter(|c| c.text().is_some_and(|t| t.subtitle)).flat_map(|c| [Command::SetText { clip: c.id, set: set.clone() }, Command::SetClip { clip: c.id, set: pos.clone() }]).collect();
-            self.run(Command::Batch { label: "Gaya subtitle".into(), commands, atomic: true });
+            self.run(Command::Batch { label: self.t(S::SubtitleStyleBatch).into(), commands, atomic: true });
         }
     }
 
@@ -777,27 +792,27 @@ impl App {
     fn audio(&mut self, ui: &mut egui::Ui, cl: &Clip, video: bool) {
         let d = Default::default;
         let mut m = cl.muted;
-        if ui.checkbox(&mut m, "Bisukan klip ini").changed() {
+        if ui.checkbox(&mut m, self.t(S::MuteClip)).changed() {
             self.patch(cl.id, ClipPatch { muted: Some(m), ..d() }, "bisu");
             self.seal();
         }
         self.prop(ui, cl, Prop::Volume, 0.0..=3.0, Unit::Percent);
         self.graph(ui, cl, &[Prop::Volume]);
         let l = (secs(cl.duration()) as f32).min(15.0);
-        self.value(ui, cl.id, "Fade masuk", secs(cl.fade_in) as f32, 0.0..=l, Unit::Seconds, |v| ClipPatch { fade_in: Some(v as f64), ..d() });
-        self.value(ui, cl.id, "Fade keluar", secs(cl.fade_out) as f32, 0.0..=l, Unit::Seconds, |v| ClipPatch { fade_out: Some(v as f64), ..d() });
+        self.value(ui, cl.id, self.t(S::FadeInAudio), secs(cl.fade_in) as f32, 0.0..=l, Unit::Seconds, |v| ClipPatch { fade_in: Some(v as f64), ..d() });
+        self.value(ui, cl.id, self.t(S::FadeOutAudio), secs(cl.fade_out) as f32, 0.0..=l, Unit::Seconds, |v| ClipPatch { fade_out: Some(v as f64), ..d() });
         if cl.media_id().is_none() {
-            note(ui, "Suara tiap klip di dalamnya diatur dengan mengurai klip gabungan dulu.");
+            note(ui, self.t(S::SplitClipsNote));
             return;
         }
         ui.separator();
         let mut lv = cl.sound.level;
-        if ui.checkbox(&mut lv, "Samakan keras suara").on_hover_text("Menyamakan keras klip ke -14 LUFS, ukuran umum untuk video daring").changed() {
+        if ui.checkbox(&mut lv, self.t(S::NormalizeLoudness)).on_hover_text(self.t(S::NormalizeHover)).changed() {
             self.set_sound(cl.id, Sound { level: lv, ..cl.sound }, "keras");
             self.seal();
         }
         let mut n = cl.denoise_audio;
-        if ui.checkbox(&mut n, "Kurangi noise suara").on_hover_text("Meredam desis, kipas, dan dengung. Cocok untuk ucapan, bukan musik.").changed() {
+        if ui.checkbox(&mut n, self.t(S::ReduceAudioNoise)).on_hover_text(self.t(S::ReduceAudioNoiseHover)).changed() {
             self.patch(cl.id, ClipPatch { denoise_audio: Some(n), ..d() }, "noise");
             self.seal();
         }
@@ -807,12 +822,12 @@ impl App {
             let a = self.lib.asset(m);
             crate::audio::denoise(&self.lib, &a);
             if a.clean.read().unwrap().is_none() {
-                note(ui, "Sedang dibersihkan. Suara asli dipakai dulu.");
+                note(ui, self.t(S::Cleaning));
             }
         }
-        self.value(ui, cl.id, "Jernihkan suara", cl.sound.enhance, 0.0..=1.0, Unit::Percent, |v| ClipPatch { sound: Some(Sound { enhance: v, ..cl.sound }), ..d() });
+        self.value(ui, cl.id, self.t(S::ClarifyAudio), cl.sound.enhance, 0.0..=1.0, Unit::Percent, |v| ClipPatch { sound: Some(Sound { enhance: v, ..cl.sound }), ..d() });
         ui.horizontal(|ui| {
-            ui.label("Vokal");
+            ui.label(self.t(S::Vocals));
             let mut v = cl.sound.vocals;
             egui::ComboBox::from_id_salt("vokal").selected_text(v.label()).show_ui(ui, |ui| {
                 for k in Vocals::ALL {
@@ -825,25 +840,26 @@ impl App {
             }
         })
         .response
-        .on_hover_text("Bekerja untuk lagu stereo yang vokalnya berada di tengah");
-        section(ui, "Equalizer", true, |ui| {
-            for (i, l) in ["Bas", "Tengah", "Tinggi"].into_iter().enumerate() {
-                self.value(ui, cl.id, l, cl.sound.eq[i], -12.0..=12.0, Unit::Plain(" dB"), |v| {
+        .on_hover_text(self.t(S::CenterVocalsHover));
+        let equalizer = self.t(S::Equalizer);
+        section(ui, equalizer, true, |ui| {
+            for (l, i) in [(self.t(S::Bass), 0usize), (self.t(S::Mid), 1), (self.t(S::Treble), 2)] {
+                self.value(ui, cl.id, l, cl.sound.eq[i], -12.0..=12.0, Unit::Plain(self.t(S::DecibelSuffix)), |v| {
                     let mut s = cl.sound;
                     s.eq[i] = v;
                     ClipPatch { sound: Some(s), ..d() }
                 });
             }
         });
-        if ui.button(format!("{} Buang bagian hening", ic::WAVEFORM)).on_hover_text("Memotong jeda lebih dari 0,6 detik lalu merapatkannya").clicked()
+        if ui.button(format!("{} {}", ic::WAVEFORM, self.t(S::RemoveSilence))).on_hover_text(self.t(S::RemoveSilenceHover)).clicked()
             && let Some(v) = self.run(Command::RemoveSilence { clip: cl.id, threshold_db: -38.0, min_silence: 0.6, padding: 0.12 })
         {
             match v["cuts"].as_u64().unwrap_or(0) {
-                0 => self.say("Tidak ada jeda panjang di klip ini"),
-                n => self.say(format!("{n} jeda dibuang, video {:.1} detik lebih pendek", v["removed_seconds"].as_f64().unwrap_or(0.0))),
+                0 => self.say(self.t(S::NoLongPause)),
+                n => self.say(self.tf2(S::GapsRemoved, n, v["removed_seconds"].as_f64().unwrap_or(0.0))),
             }
         }
-        if video && !cl.muted && ui.button("Pisahkan audio ke track sendiri").clicked() {
+        if video && !cl.muted && ui.button(self.t(S::DetachAudio)).clicked() {
             self.run(Command::DetachAudio { clip: cl.id });
         }
     }
@@ -859,11 +875,11 @@ impl App {
             }
         });
         ui.add_space(6.0);
-        self.value(ui, cl.id, "Nada", cl.sound.pitch, -12.0..=12.0, Unit::Plain(""), |v| ClipPatch { sound: Some(Sound { pitch: v.round(), ..cl.sound }), ..Default::default() });
-        note(ui, "Satu angka = setengah nada.");
+        self.value(ui, cl.id, self.t(S::Pitch), cl.sound.pitch, -12.0..=12.0, Unit::Plain(""), |v| ClipPatch { sound: Some(Sound { pitch: v.round(), ..cl.sound }), ..Default::default() });
+        note(ui, self.t(S::HalfStepNote));
         ui.separator();
-        ui.label(bold("Ucapan jadi lagu"));
-        note(ui, "Ucapan di klip ini dinyanyikan mengikuti nada, lengkap dengan iringan. Dibuat di perangkat ini.");
+        ui.label(bold(self.t(S::SpeechToSong)));
+        note(ui, self.t(S::SpeechToSongNote));
         ui.horizontal(|ui| {
             let all = crate::musik::Mood::ALL;
             let i = self.sounds.song.min(all.len() - 1);
@@ -872,28 +888,28 @@ impl App {
                     ui.selectable_value(&mut self.sounds.song, k, m.label());
                 }
             });
-            if ui.button(format!("{} Jadikan lagu", ic::MICROPHONE_STAGE)).clicked() {
+            if ui.button(format!("{} {}", ic::MICROPHONE_STAGE, self.t(S::MakeSong))).clicked() {
                 self.derive(cl.id, Kind::Song(all[self.sounds.song.min(all.len() - 1)]));
             }
         });
     }
     fn music(&mut self, ui: &mut egui::Ui, cl: &Clip) {
-        if ui.button(format!("{} Cari ketukan", ic::METRONOME)).on_hover_text("Menandai ketukan musik di timeline").clicked() {
+        if ui.button(format!("{} {}", ic::METRONOME, self.t(S::FindBeats))).on_hover_text(self.t(S::MarkBeatsHover)).clicked() {
             self.find_beats(cl.id);
         }
-        if ui.button("Kecilkan saat ada ucapan").on_hover_text("Volume klip ini turun sendiri ketika ada orang bicara di klip lain").clicked()
+        if ui.button(self.t(S::DuckOnSpeech)).on_hover_text(self.t(S::DuckHover)).clicked()
             && let Some(v) = self.run(Command::Duck { clip: cl.id, level: 0.25 })
         {
-            self.say(format!("Musik dikecilkan di {} bagian. Atur lagi lewat keyframe volume.", v["parts"]));
+            self.say(self.tf1(S::Ducked, v["parts"].clone()));
         }
         ui.separator();
-        ui.label(bold("Samakan waktu dengan rekaman lain"));
-        note(ui, "Untuk kamera dan perekam suara terpisah: klip ini digeser sampai suaranya pas.");
+        ui.label(bold(self.t(S::SyncWithOther)));
+        note(ui, self.t(S::SyncNote));
         let p = self.p.clone();
         for o in p.clips().filter(|o| o.id != cl.id && o.media_id().and_then(|m| p.media(m)).is_some_and(|m| m.has_audio)) {
             let l = clip_name(&p, o);
-            if ui.add(egui::Button::new(format!("Samakan dengan {l}")).truncate()).clicked() && self.run(Command::SyncAudio { clip: cl.id, reference: o.id }).is_some() {
-                self.say("Kedua rekaman sudah pas");
+            if ui.add(egui::Button::new(self.tf1(S::SyncWithName, l)).truncate()).clicked() && self.run(Command::SyncAudio { clip: cl.id, reference: o.id }).is_some() {
+                self.say(self.t(S::BothRecordingsAligned));
             }
         }
     }
@@ -903,17 +919,17 @@ impl App {
         let d = Default::default;
         let ramp = matches!(cl.speed, Speed::Ramp(_));
         ui.horizontal(|ui| {
-            if ui.selectable_label(!ramp, "Tetap").clicked() && ramp {
+            if ui.selectable_label(!ramp, self.t(S::Constant)).clicked() && ramp {
                 self.run(Command::SetClip { clip: cl.id, set: ClipPatch { speed: Some(1.0), ..d() } });
             }
-            if ui.selectable_label(ramp, "Speed ramp").clicked() && !ramp {
+            if ui.selectable_label(ramp, self.t(S::Speed)).clicked() && !ramp {
                 let v = RAMPS[1].1.iter().map(|(p, v)| SpeedPoint { p: *p, v: *v }).collect();
                 self.run(Command::SetClip { clip: cl.id, set: ClipPatch { speed_ramp: Some(v), ..d() } });
             }
         });
         match &cl.speed {
             Speed::Constant(v) => {
-                self.value(ui, cl.id, "Kecepatan", *v as f32, 0.1..=100.0, Unit::Times, |v| ClipPatch { speed: Some(v as f64), ..d() });
+                self.value(ui, cl.id, self.t(S::Speed), *v as f32, 0.1..=100.0, Unit::Times, |v| ClipPatch { speed: Some(v as f64), ..d() });
                 ui.horizontal_wrapped(|ui| {
                     for v in [0.1, 0.5, 1.0, 1.5, 2.0, 5.0, 10.0, 50.0, 100.0] {
                         if ui.button(format!("{v}x")).clicked() {
@@ -924,7 +940,7 @@ impl App {
             }
             Speed::Ramp(pts) => {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 130.0), Sense::click_and_drag());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Kurva kecepatan"));
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, self.t(S::SpeedCurveA11y)));
                 let paint = ui.painter_at(r);
                 paint.rect_filled(r, 6, c.bg);
                 let g = r.shrink(12.0);
@@ -1004,16 +1020,16 @@ impl App {
                     let now = if (cl.start..cl.end()).contains(&self.playhead) { ((cl.source_time(self.playhead) - cl.src_in) as f64 / cl.src_len()).clamp(0.0, 1.0) } else { 0.5 };
                     let wide = pts.windows(2).max_by(|a, b| (a[1].p - a[0].p).total_cmp(&(b[1].p - b[0].p))).map_or(0.5, |w| (w[0].p + w[1].p) / 2.0);
                     let at = if room(now) { now } else { wide };
-                    if ui.add_enabled(room(at), egui::Button::new("Tambah titik")).clicked() {
+                    if ui.add_enabled(room(at), egui::Button::new(self.t(S::AddPoint))).clicked() {
                         self.run(put(add(at)));
                     }
-                    if ui.add_enabled(held.is_some(), egui::Button::new("Hapus titik")).clicked()
+                    if ui.add_enabled(held.is_some(), egui::Button::new(self.t(S::RemovePoint))).clicked()
                         && let Some(i) = held
                     {
                         self.run(put(drop(i)));
                     }
                 });
-                ui.label(RichText::new("Tarik titik untuk mengubah kecepatan. Klik dua kali untuk menambah atau menghapus titik.").color(c.dim).small());
+                ui.label(RichText::new(self.t(S::DragPointsNote)).color(c.dim).small());
                 ui.horizontal_wrapped(|ui| {
                     for (n, v) in RAMPS {
                         if ui.button(n).clicked() {
@@ -1024,15 +1040,15 @@ impl App {
                 });
             }
         }
-        ui.label(format!("Lama klip: {:.2} dtk", secs(cl.duration())));
+        ui.label(self.tf1(S::ClipDuration, secs(cl.duration())));
         if let Some(need) = self.smooth_need(cl) {
-            if ui.button(format!("{} Haluskan gerak", ic::MAGIC_WAND)).on_hover_text("Membuat gambar antara supaya gerak lambat tidak patah-patah. Dikerjakan di perangkat ini dan butuh waktu.").clicked() {
+            if ui.button(format!("{} {}", ic::MAGIC_WAND, self.t(S::SmoothMotion))).on_hover_text(self.t(S::SmoothMotionHover)).clicked() {
                 self.derive(cl.id, Kind::Smooth(need));
             }
-            ui.label(RichText::new("Pada kecepatan ini gambarnya bisa patah-patah.").color(c.dim).small());
+            ui.label(RichText::new(self.t(S::JerkyNote)).color(c.dim).small());
         }
         let mut k = cl.keep_pitch;
-        if ui.checkbox(&mut k, "Jaga nada suara").on_hover_text("Suara tidak menjadi cempreng atau berat saat kecepatan berubah").changed() {
+        if ui.checkbox(&mut k, self.t(S::KeepPitch)).on_hover_text(self.t(S::KeepPitchHover)).changed() {
             self.patch(cl.id, ClipPatch { keep_pitch: Some(k), ..d() }, "nada");
             self.seal();
         }
@@ -1048,8 +1064,8 @@ impl App {
         };
         if let Some(a) = cur {
             let max = if slot == 2 { 5.0 } else { (secs(cl.duration()) as f32).clamp(0.2, 5.0) };
-            self.value(ui, cl.id, if slot == 2 { "Satu putaran" } else { "Lama" }, a.duration, 0.1..=max, Unit::Seconds, |v| set(Some(Anim { duration: v, ..a })));
-            if ui.button("Tanpa animasi").clicked() {
+            self.value(ui, cl.id, if slot == 2 { self.t(S::OneRotation) } else { self.t(S::DurationLabel) }, a.duration, 0.1..=max, Unit::Seconds, |v| set(Some(Anim { duration: v, ..a })));
+            if ui.button(self.t(S::NoAnimation)).clicked() {
                 self.run(Command::SetClip { clip: cl.id, set: set(None) });
             }
         }
@@ -1071,16 +1087,16 @@ impl App {
         let k = cl.color;
         if media {
             ui.horizontal(|ui| {
-                if ui.button(format!("{} Otomatis", ic::MAGIC_WAND)).on_hover_text("Memperbaiki terang dan keseimbangan warna").clicked() {
+                if ui.button(format!("{} {}", ic::MAGIC_WAND, self.t(S::Automatic))).on_hover_text(self.t(S::AutoHover)).clicked() {
                     self.run(Command::AutoColor { clip: cl.id });
                 }
                 let p = self.p.clone();
                 let others: Vec<&Clip> = p.tracks.iter().filter(|t| t.kind == TrackKind::Video).flat_map(|t| &t.clips).filter(|o| o.id != cl.id && o.media_id().is_some()).collect();
                 ui.add_enabled_ui(!others.is_empty(), |ui| {
-                    ui.menu_button("Cocokkan warna", |ui| {
-                        ui.label("Samakan dengan klip:");
+                    ui.menu_button(self.t(S::MatchColor), |ui| {
+                        ui.label(self.t(S::MatchWithClip));
                         for o in others {
-                            if ui.button(format!("{} ({})", clip_name(&p, o), clock(o.start))).clicked() {
+                            if ui.button(self.tf2(S::MatchClipName, clip_name(&p, o), clock(o.start))).clicked() {
                                 self.run(Command::MatchColor { clip: cl.id, reference: o.id });
                                 ui.close();
                             }
@@ -1091,50 +1107,54 @@ impl App {
         }
         if let Some(f) = &cl.filter {
             let f = f.clone();
-            self.value(ui, cl.id, &format!("Filter {}", crate::look::recipe(&f.name).map_or("", |r| r.label)), f.amount, 0.0..=1.0, Unit::Percent, |v| ClipPatch { filter: Some(Some(Filter { amount: v, ..f })), ..d() });
+            self.value(ui, cl.id, &self.tf1(S::FilterPrefix, crate::look::recipe(&f.name).map_or("", |r| r.label)), f.amount, 0.0..=1.0, Unit::Percent, |v| ClipPatch { filter: Some(Some(Filter { amount: v, ..f })), ..d() });
         }
-        section(ui, "Warna", true, |ui| {
+        let color = self.t(S::Color);
+        section(ui, color, true, |ui| {
             for q in [Prop::Temperature, Prop::Tint, Prop::Hue, Prop::Saturation] {
                 self.prop(ui, cl, q, -1.0..=1.0, Unit::Percent);
             }
         });
-        section(ui, "Terang", true, |ui| {
+        let brightness_section = self.t(S::BrightnessSection);
+        section(ui, brightness_section, true, |ui| {
             for q in [Prop::Exposure, Prop::Brightness, Prop::Contrast] {
                 self.prop(ui, cl, q, -1.0..=1.0, Unit::Percent);
             }
-            self.value(ui, cl.id, "Kecemerlangan", k.brilliance, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { brilliance: v, ..k }), ..d() });
-            self.value(ui, cl.id, "Area terang", k.highlights, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { highlights: v, ..k }), ..d() });
-            self.value(ui, cl.id, "Area gelap", k.shadows, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { shadows: v, ..k }), ..d() });
-            self.value(ui, cl.id, "HDR cerdas", k.hdr, 0.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { hdr: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::Brilliance), k.brilliance, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { brilliance: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::Highlights), k.highlights, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { highlights: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::Shadows), k.shadows, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { shadows: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::SmartHdr), k.hdr, 0.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { hdr: v, ..k }), ..d() });
         });
         self.graph(ui, cl, &Prop::COLOR);
-        section(ui, "Detail gambar", true, |ui| {
-            self.value(ui, cl.id, "Ketajaman", k.sharpen, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { sharpen: v, ..k }), ..d() });
-            self.value(ui, cl.id, "Vignette", k.vignette, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { vignette: v, ..k }), ..d() });
-            self.value(ui, cl.id, "Pudar", k.fade, 0.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { fade: v, ..k }), ..d() });
-            self.value(ui, cl.id, "Butiran film", k.grain, 0.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { grain: v, ..k }), ..d() });
+        let image_detail = self.t(S::ImageDetail);
+        section(ui, image_detail, true, |ui| {
+            self.value(ui, cl.id, self.t(S::Sharpness), k.sharpen, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { sharpen: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::Vignette), k.vignette, -1.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { vignette: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::Fade), k.fade, 0.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { fade: v, ..k }), ..d() });
+            self.value(ui, cl.id, self.t(S::FilmGrain), k.grain, 0.0..=1.0, Unit::Percent, |v| ClipPatch { color: Some(ColorAdj { grain: v, ..k }), ..d() });
         });
-        section(ui, "LUT", cl.lut.is_some(), |ui| {
-            if ui.button(format!("{} Pilih file .cube…", ic::FOLDER_OPEN)).clicked() {
+        let lut_section = self.t(S::LutSection);
+        section(ui, lut_section, cl.lut.is_some(), |ui| {
+            if ui.button(format!("{} {}", ic::FOLDER_OPEN, self.t(S::ChooseCubeEllipsis))).clicked() {
                 self.pick_lut(Some(cl.id));
             }
             if let Some(l) = &cl.lut {
                 ui.label(std::path::Path::new(&l.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
-                self.value(ui, cl.id, "Kekuatan LUT", l.amount, 0.0..=1.0, Unit::Percent, |v| ClipPatch { lut: Some(Some(Lut { path: l.path.clone(), amount: v })), ..d() });
-                if ui.button("Lepas LUT").clicked() {
+                self.value(ui, cl.id, self.t(S::LutStrength), l.amount, 0.0..=1.0, Unit::Percent, |v| ClipPatch { lut: Some(Some(Lut { path: l.path.clone(), amount: v })), ..d() });
+                if ui.button(self.t(S::ReleaseLut)).clicked() {
                     self.run(Command::SetClip { clip: cl.id, set: ClipPatch { lut: Some(None), ..d() } });
                 }
             }
         });
         ui.horizontal(|ui| {
-            if ui.button("Atur ulang warna").clicked() {
+            if ui.button(self.t(S::ResetColor)).clicked() {
                 let commands = Prop::COLOR.iter().map(|p| Command::RemoveKeyframe { clip: cl.id, prop: *p, at: None }).chain([Command::SetClip { clip: cl.id, set: ClipPatch { color: Some(ColorAdj::default()), lut: Some(None), filter: Some(None), grade: Some(None), ..d() } }]).collect();
-                self.run(Command::Batch { label: "Atur ulang warna".into(), commands, atomic: true });
+                self.run(Command::Batch { label: self.t(S::ResetColor).into(), commands, atomic: true });
             }
-            if ui.button("Terapkan ke semua").on_hover_text("Salin semua warna klip ini ke klip video dan gambar lain").clicked() {
+            if ui.button(self.t(S::ApplyToAll)).on_hover_text(self.t(S::ApplyAllHover)).clicked() {
                 let set = ClipPatch { color: Some(k), lut: Some(cl.lut.clone()), filter: Some(cl.filter.clone()), grade: Some(cl.grade.clone()), ..d() };
                 let commands = self.p.tracks.iter().filter(|t| t.kind == TrackKind::Video && !t.locked).flat_map(|t| &t.clips).filter(|c| c.media_id().is_some()).map(|c| Command::SetClip { clip: c.id, set: set.clone() }).collect();
-                self.run(Command::Batch { label: "Warna semua klip".into(), commands, atomic: true });
+                self.run(Command::Batch { label: self.t(S::AllClipsColorBatch).into(), commands, atomic: true });
             }
         });
     }
@@ -1153,7 +1173,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 0.0;
             for (k, rgb) in DOTS.into_iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 34.0), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, k == i, format!("Rona {}", HUES[k])));
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, k == i, self.tf1(S::HueName, HUES[k])));
                 if k == i || resp.has_focus() {
                     ui.painter().circle_stroke(r.center(), 13.0, Stroke::new(2.0, c.text));
                 }
@@ -1168,7 +1188,7 @@ impl App {
         });
         ui.data_mut(|m| m.insert_temp(id, i));
         ui.label(bold(HUES[i]));
-        for (j, l) in ["Geser rona", "Pekat", "Terang"].into_iter().enumerate() {
+        for (l, j) in [(self.t(S::ShiftHue), 0usize), (self.t(S::Saturated), 1), (self.t(S::Bright), 2)] {
             let mut v = g.hsl[i][j];
             let (ch, end) = row(ui, l, &mut v, -1.0..=1.0, Unit::Percent);
             if ch {
@@ -1180,7 +1200,7 @@ impl App {
                 self.seal();
             }
         }
-        if ui.button("Atur ulang HSL").clicked() {
+        if ui.button(self.t(S::ResetHsl)).clicked() {
             self.set_grade(cl.id, Grade { hsl: Default::default(), ..g }, "hsl-ulang");
             self.seal();
         }
@@ -1188,7 +1208,7 @@ impl App {
     fn curves(&mut self, ui: &mut egui::Ui, cl: &Clip, c: Palette) {
         let id = ui.scope_id().with("saluran");
         let mut i = ui.data(|m| m.get_temp::<usize>(id)).unwrap_or(0);
-        segments(ui, &[(0, "Semua"), (1, "Merah"), (2, "Hijau"), (3, "Biru")], &mut i);
+        segments(ui, &[(0, self.t(S::AllChannel)), (1, self.t(S::RedChannel)), (2, self.t(S::GreenChannel)), (3, self.t(S::BlueChannel))], &mut i);
         ui.data_mut(|m| m.insert_temp(id, i));
         let g = cl.grade.clone().unwrap_or_default();
         let mut pts = g.curves[i].clone();
@@ -1197,7 +1217,7 @@ impl App {
         }
         let side = ui.available_width().min(300.0);
         let (r, resp) = ui.allocate_exact_size(vec2(side, side * 0.8), Sense::click_and_drag());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Kurva warna"));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, self.t(S::ColorCurveA11y)));
         let paint = ui.painter_at(r);
         paint.rect_filled(r, 6, c.raised);
         let q = r.shrink(10.0);
@@ -1254,8 +1274,8 @@ impl App {
         if resp.drag_stopped() {
             self.seal();
         }
-        note(ui, "Tarik garis untuk menambah titik. Klik dua kali pada titik untuk menghapusnya.");
-        if ui.button("Atur ulang kurva").clicked() {
+        note(ui, self.t(S::DragLineNote));
+        if ui.button(self.t(S::ResetCurve)).clicked() {
             self.set_grade(cl.id, Grade { curves: Default::default(), ..g }, "kurva-ulang");
             self.seal();
         }
@@ -1265,12 +1285,12 @@ impl App {
         let d = ((ui.available_width() - 20.0) / 3.0).floor();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            for (i, l) in ["Gelap", "Sedang", "Terang"].into_iter().enumerate() {
+            for (l, i) in [(self.t(S::Dark), 0usize), (self.t(S::MidTone), 1), (self.t(S::BrightTone), 2)] {
                 ui.vertical(|ui| {
                     ui.set_width(d);
                     ui.vertical_centered(|ui| ui.label(RichText::new(l).small()));
                     let (r, resp) = ui.allocate_exact_size(vec2(d, d), Sense::click_and_drag());
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("Roda {l}")));
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, self.tf1(S::WheelWithName, l)));
                     let (o, k) = (r.center(), d / 2.0 - 2.0);
                     // Lingkaran rona: pucat di tengah, pekat di tepi.
                     let mut m = egui::Mesh::default();
@@ -1309,8 +1329,8 @@ impl App {
                 });
             }
         });
-        ui.label(RichText::new("Kecerahan tiap area").color(c.dim));
-        for (i, l) in ["Area gelap", "Area sedang", "Area terang"].into_iter().enumerate() {
+        ui.label(RichText::new(self.t(S::BrightnessEachArea)).color(c.dim));
+        for (l, i) in [(self.t(S::DarkArea), 0usize), (self.t(S::MidArea), 1), (self.t(S::BrightArea), 2)] {
             let mut v = g.wheels[i][2];
             let (ch, end) = row(ui, l, &mut v, -1.0..=1.0, Unit::Percent);
             if ch {
@@ -1322,8 +1342,8 @@ impl App {
                 self.seal();
             }
         }
-        note(ui, "Tarik titik ke arah warna. Klik dua kali untuk mengembalikannya ke tengah.");
-        if ui.button("Atur ulang roda warna").clicked() {
+        note(ui, self.t(S::DragToColorNote));
+        if ui.button(self.t(S::ResetColorWheel)).clicked() {
             self.set_grade(cl.id, Grade { wheels: Default::default(), ..g }, "roda-ulang");
             self.seal();
         }
@@ -1332,7 +1352,7 @@ impl App {
     fn effects(&mut self, ui: &mut egui::Ui, cl: &Clip) {
         let c = pal(ui.ctx());
         if cl.fx.is_empty() {
-            ui.label(RichText::new("Belum ada efek di klip ini.").color(c.dim));
+            ui.label(RichText::new(self.t(S::NoEffectsYet)).color(c.dim));
         }
         for (i, f) in cl.fx.iter().enumerate() {
             let put = |f: Option<Fx>| {
@@ -1349,17 +1369,17 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(bold(f.kind.label()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if super::theme::icon_btn(ui, true, ic::TRASH, &format!("Hapus efek {}", f.kind.label()), "") {
+                        if super::theme::icon_btn(ui, true, ic::TRASH, &self.tf1(S::DeleteEffectName, f.kind.label()), "") {
                             self.run(Command::SetClip { clip: cl.id, set: put(None) });
                         }
                     });
                 });
-                self.value(ui, cl.id, "Kuat efek", f.amount, 0.0..=1.0, Unit::Percent, |v| put(Some(Fx { amount: v, ..*f })));
-                self.value(ui, cl.id, "Laju efek", f.speed, 0.0..=4.0, Unit::Percent, |v| put(Some(Fx { speed: v, ..*f })));
+                self.value(ui, cl.id, self.t(S::EffectStrength), f.amount, 0.0..=1.0, Unit::Percent, |v| put(Some(Fx { amount: v, ..*f })));
+                self.value(ui, cl.id, self.t(S::EffectSpeed), f.speed, 0.0..=4.0, Unit::Percent, |v| put(Some(Fx { speed: v, ..*f })));
             });
             ui.separator();
         }
-        if cl.fx.len() < MAX_FX && ui.button(format!("{} Tambah efek", ic::PLUS)).clicked() {
+        if cl.fx.len() < MAX_FX && ui.button(format!("{} {}", ic::PLUS, self.t(S::AddEffect))).clicked() {
             self.tab = Tab::Effect;
         }
     }

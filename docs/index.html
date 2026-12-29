@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CanCut — editor video gratis untuk Windows, Android, Linux, macOS menyusul</title>
+<meta name="description" content="CanCut editor video gratis dan open source. Ekspor tanpa watermark, tidak wajib login. Windows, Android, dan Linux. macOS sedang digarap komunitas.">
+<link rel="icon" href="https://raw.githubusercontent.com/thumanggors/cancut/main/assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261229-macos">
+<script>
+document.documentElement.classList.add("js");
+if("scrollRestoration" in history)history.scrollRestoration="manual";
+if(performance.getEntriesByType("navigation")[0]?.type==="reload"){
+  if(location.hash)history.replaceState(null,"",location.pathname+location.search);
+  addEventListener("load",()=>scrollTo({top:0,behavior:"instant"}));
+}
+</script>
+</head>
+<body>
+<div class="scroll-progress" aria-hidden="true"></div>
+<nav class="topbar">
+  <a class="brand" href="./">CanCut</a>
+  <span class="navlinks">
+    <a href="#unduh">Unduh</a><a href="#fitur">Fitur</a><a href="#source">Source code</a>
+    </span>
+  <span class="navright"><a href="https://github.com/thumanggors/cancut">GitHub resmi</a><a class="button primary sm" href="#unduh">Unduh</a></span>
+</nav>
+
+<header class="hero">
+  <p class="pill-top">Editor video gratis buat Windows, Android, Linux, macOS menyusul</p>
+  <h1><span>Bukan aplikasi kikir</span><br><em>yang lu pake biasanya</em></h1>
+  <p class="lede">CanCut itu editor video gratis, bahasanya Indonesia, ekspornya tanpa watermark. Potong video, kasih efek, bikin subtitle otomatis, selesai. Tidak perlu login dulu buat mulai.</p>
+  <p class="joke">Author emg mau naik haji, tapi maybe ga gini caranya</p>
+  <nav class="cta">
+    <a class="button primary" href="#unduh">Unduh gratis</a>
+    <a class="button" href="#source">Lihat source code</a>
+  </nav>
+  <p class="mono">v0.5.2. Windows dan Android resmi, Linux dari fork komunitas, macOS sedang digarap.</p>
+  <div class="hero-frame"><img class="shot" src="gambar/beranda-windows.png" width="1440" height="540" alt="Beranda CanCut"></div>
+  <div class="stats">
+    <div><strong>4</strong><span>Windows, Android, Linux, macOS</span></div>
+    <div><strong>0</strong><span>watermark di hasil ekspor</span></div>
+    <div><strong>120</strong><span>efek, 118 filter, 106 transisi</span></div>
+    <div><strong>Rust</strong><span>native, bukan web dibungkus</span></div>
+  </div>
+</header>
+
+<main>
+<section class="split">
+  <div>
+    <p class="eyebrow">Di perangkat sendiri</p>
+    <h2>Video tidak perlu diunggah.</h2>
+    <p>Subtitle otomatis, hapus latar, dan bingkai otomatis jalan di komputer atau HP kamu. File tetap di perangkat, bukan mampir ke server orang.</p>
+    <ul>
+      <li>Subtitle dari ucapan, bisa impor dan simpan SRT</li>
+      <li>Hapus latar, retouch wajah, lacak objek</li>
+      <li>Ekspor 480p sampai 8K, MP4 atau MOV</li>
+    </ul>
+  </div>
+  <img class="shot" src="gambar/pustaka.png" width="1720" height="570" alt="Panel efek dan filter CanCut">
+</section>
+
+<section class="split flip phone">
+  <div><p class="eyebrow">Lab AI</p><h2>Bisa dari HP juga.</h2><p>Subtitle dan hapus latar langsung dari Android.</p></div>
+  <img class="shot" src="gambar/lab-ai-android.png" width="480" height="994" alt="Lab AI CanCut di Android" loading="lazy">
+</section>
+
+<section class="split ">
+  <div><p class="eyebrow">Pratinjau filter</p><h2>Lihat dulu, baru ekspor.</h2><p>Ada 120 efek, 118 filter, dan 106 transisi. Klik, lihat hasilnya, pakai atau batalkan.</p></div>
+  <img class="shot" src="gambar/demo-filter.gif" width="960" height="338" alt="Demo filter CanCut" loading="lazy">
+</section>
+
+<section class="split">
+  <div>
+    <p class="eyebrow">Fork Linux</p>
+    <h2>Di Linux, timeline-nya ikut dibenahi.</h2>
+    <p>Port komunitas buat Debian, Ubuntu, dan Zorin, dengan tambahan yang kepakai buat edit harian.</p>
+    <ul>
+      <li>Drag n drop media langsung ke timeline</li>
+      <li>Shortcut bisa diatur, default C cut dan D hapus</li>
+      <li>Satu bar atas dan 8 warna aksen</li>
+      <li>Blok sequence langsung seret, klik kosong deselect</li>
+      <li>Warna per klip video/audio/grup lewat klik kanan</li>
+    </ul>
+  </div>
+  <img class="shot" src="gambar/linux-warna-per-klip.svg" width="1920" height="1080" alt="Warna per klip di timeline CanCut Linux" loading="lazy">
+</section>
+
+<section class="split flip">
+  <div>
+    <p class="eyebrow">Shortcut dan tema</p>
+    <h2>Atur sendiri, warnanya juga.</h2>
+    <p>Default shortcut mengikuti CapCut, tapi semua bisa diganti. Warna aksen juga bisa dipilih, contohnya pink seperti screenshot ini.</p>
+  </div>
+  <img class="shot" src="gambar/linux-shortcut.svg" width="1920" height="1080" alt="Pengaturan shortcut CanCut Linux" loading="lazy">
+</section>
+
+<section class="split">
+  <div>
+    <p class="eyebrow">Warna aksen</p>
+    <h2>Pink juga bisa.</h2>
+    <p>Tema gelap, terang, atau ikuti sistem. Aksennya tinggal klik.</p>
+  </div>
+  <img class="shot" src="gambar/linux-tema-pink.svg" width="1920" height="1080" alt="Pengaturan tema aksen pink CanCut Linux" loading="lazy">
+</section>
+
+<section id="fitur">
+  <p class="eyebrow">Fitur lain</p>
+  <h2>Daftarnya panjang, ini ringkasnya.</h2>
+  <div class="grid">
+    <article><h3>Tanpa watermark</h3><p>Ekspor bersih. Tidak ada logo nempel di pojok video kamu.</p></article>
+    <article><h3>Subtitle otomatis</h3><p>Ucapan jadi teks, teksnya bisa diedit, ada 52 gaya caption.</p></article>
+    <article><h3>Musik dan suara</h3><p>72 musik, 71 efek suara, rekam suara sendiri, teks jadi suara.</p></article>
+    <article><h3>Gerak dan gambar</h3><p>Keyframe, kurva kecepatan, hapus latar, lacak objek.</p></article>
+    <article><h3>Agent AI, kalau mau</h3><p>Bisa pakai Claude, OpenAI, Gemini, OpenRouter, atau server lokal. Kamu yang menentukan data apa yang dikirim.</p></article>
+    <article><h3>Open source</h3><p>Kodenya terbuka, lisensi MIT. Windows dan Android dari repo resmi, Linux dari fork ini.</p></article>
+  </div>
+</section>
+
+<section class="faq">
+  <div><p class="eyebrow">Sering ditanyakan</p>
+  <h2>Sebelum unduh.</h2></div>
+  <div class="faq-list">
+  <details><summary>Benar gratis?</summary><p>Iya. Gratis, open source, ekspor tanpa watermark.</p></details>
+  <details><summary>Harus login?</summary><p>Tidak buat edit biasa. Login cuma buat fitur sinkronisasi dan Agent AI tertentu.</p></details>
+  <details><summary>Linux-nya resmi?</summary><p>Belum. Windows dan Android rilis resmi upstream. Linux .deb ini port komunitas dari fork, sudah diajukan ke maintainer lewat pull request.</p></details>
+  <details><summary>Update-nya bagaimana?</summary><p>Windows dan Android ikut rilis resmi. Linux: unduh .deb terbaru, pasang menimpa versi lama. Proyek kamu tidak hilang.</p></details>
+  </div>
+</section>
+
+<section id="unduh">
+  <p class="eyebrow">Unduh</p>
+  <h2>Pilih perangkat kamu.</h2>
+  <p class="muted">Windows, Android, dan Linux langsung ke file di GitHub Releases. macOS masih digarap komunitas, belum ada file unduhan.</p>
+  <div class="grid downloads">
+    <article>
+      <h3>Windows</h3>
+      <p class="version">v0.5.2 · .exe · ±92 MB</p>
+      <p>Rilis resmi. Installer belum ditandatangani penerbit, jadi SmartScreen mungkin protes. Kalau percaya sumbernya: More info → Run anyway.</p>
+      <div class="dl-btns">
+      <a class="button primary big" href="https://github.com/thumanggors/cancut/releases/download/v0.5.2/CanCut-Setup-0.5.2.exe">Unduh untuk Windows</a>
+      </div>
+      <p class="small"><a href="https://github.com/thumanggors/cancut/releases/tag/v0.5.2">Catatan rilis</a><br>SHA-256: <code>c452407234c5ca8ca27d401189b8bfbf1b12a9e24ad00518483455033372c9ff</code></p>
+    </article>
+    <article>
+      <h3>Android</h3>
+      <p class="version">v0.5.2 · .apk arm64 · Android 10+ · ±104 MB</p>
+      <p>Rilis resmi. Android akan minta izin pasang aplikasi dari luar Play Store, itu normal buat APK langsung.</p>
+      <div class="dl-btns">
+      <a class="button primary big" href="https://github.com/thumanggors/cancut/releases/download/v0.5.2/CanCut-0.5.2.apk">Unduh untuk Android</a>
+      </div>
+      <p class="small"><a href="https://github.com/thumanggors/cancut/releases/tag/v0.5.2">Catatan rilis</a><br>SHA-256: <code>52f45506155746274b681070104fc1429c8954322eb4949fef1793b4a6251470</code></p>
+    </article>
+    <article>
+      <h3>Linux</h3>
+      <p class="version">0.5.2-9 · .deb amd64 · ±17 MB</p>
+      <p>Port komunitas buat Debian, Ubuntu, Zorin. Paketnya sudah tersedia di rilis fork; source dan catatan build juga bisa dibaca.</p>
+      <div class="dl-btns">
+      <a class="button primary big" href="https://github.com/dimashieron/cancut/releases/download/v0.5.2-9/cancut_0.5.2-9_amd64.deb">Unduh Linux 0.5.2-9</a>
+      </div>
+      <div class="install-copy">
+        <p class="small">Sudah dapat file .deb-nya? Pasang begini:</p>
+        <div class="copy-box"><code>sudo apt install ./cancut_0.5.2-9_amd64.deb</code><button type="button" class="copy-btn" data-copy="sudo apt install ./cancut_0.5.2-9_amd64.deb" aria-label="Salin perintah pasang Linux">Salin</button></div>
+        <p class="small">Lalu buka CanCut dari menu aplikasi.</p>
+        <p class="small">SHA-256:</p>
+        <div class="copy-box"><code>c27bda86a1d72ec385bec5f811ed5e7c2f3ff8dd04461e3b3e4524e0f15f2706</code><button type="button" class="copy-btn" data-copy="c27bda86a1d72ec385bec5f811ed5e7c2f3ff8dd04461e3b3e4524e0f15f2706" aria-label="Salin SHA-256 paket Linux">Salin</button></div>
+      </div>
+    </article>
+    <article>
+      <h3>macOS</h3>
+      <p class="version">Sedang digarap komunitas · belum ada rilis</p>
+      <p>Fork komunitasnya sudah ada, tapi belum ada commit port Mac atau file unduhan. Jadi CanCut belum bisa dipasang di macOS sekarang.</p>
+      <div class="dl-btns">
+      <a class="button big" href="https://github.com/K4ZED/cancut">Lihat fork</a>
+      </div>
+      <p class="small">Fork komunitas oleh K4ZED. Pantau repo itu buat kabar port macOS-nya.</p>
+    </article>
+  </div>
+  <ol class="steps">
+    <li>Unduh sesuai perangkat.</li>
+    <li>Pasang, buka, tekan Buat proyek. Di HP namanya Video baru.</li>
+    <li>Masukkan video, potong di timeline, tekan Ekspor.</li>
+  </ol>
+  <p class="muted">Subtitle otomatis akan mengunduh model suara sekali, pas pertama dipakai.</p>
+</section>
+
+<section id="source">
+  <p class="eyebrow">Source code</p>
+  <h2>Kodenya terbuka. Baca saja.</h2>
+  <div class="grid two">
+    <article>
+      <h3>Repo resmi</h3>
+      <p>Punya thumanggors / Vexana Digital. Windows dan Android dikembangkan dan dirilis dari sini.</p>
+      <a class="button" href="https://github.com/thumanggors/cancut">github.com/thumanggors/cancut</a>
+    </article>
+    <article>
+      <h3>Fork Linux</h3>
+      <p>Port Linux dan website ini, branch port-linux. Dikerjakan dimashieron dibantu <a href="https://muse.ai">Muse</a>, sudah diajukan ke maintainer lewat pull request.</p>
+      <a class="button" href="https://github.com/dimashieron/cancut/tree/port-linux">github.com/dimashieron/cancut</a>
+    </article>
+  </div>
+  <p class="muted">Lisensi MIT © 2026 Vexana Digital. FFmpeg dan komponen lain ikut lisensinya masing-masing, lihat <a href="https://github.com/thumanggors/cancut/blob/main/LISENSI.md">LISENSI.md</a>. Bug dan ide silakan bikin issue di repo resmi.</p>
+</section>
+</main>
+
+<footer>
+  <nav class="foot-links"><a href="#unduh">Unduh</a><a href="#source">Source code</a><a href="https://github.com/thumanggors/cancut">GitHub resmi</a><a href="https://github.com/dimashieron/cancut/tree/port-linux">Fork Linux</a></nav>
+  <p>CanCut © 2026 Vexana Digital, lisensi MIT. Port Linux dan halaman ini kerja komunitas oleh dimashieron, dibantu <a href="https://muse.ai">Muse</a>. Bukan halaman resmi sampai maintainer menerimanya. <a href="CREDITS.md">Kredit</a></p>
+  <p>CanCut proyek independen, tidak ada hubungan dengan CapCut atau ByteDance.</p>
+</footer>
+<script>
+const nav=document.querySelector(".topbar"),stick=()=>nav.classList.toggle("stuck",scrollY>8);
+const progress=document.querySelector(".scroll-progress"),showProgress=()=>{const max=document.documentElement.scrollHeight-innerHeight;progress.style.width=(max>0?scrollY/max*100:0)+"%"};
+addEventListener("scroll",showProgress,{passive:true});addEventListener("resize",showProgress);showProgress();
+addEventListener("scroll",stick,{passive:true});stick();
+document.querySelectorAll(".copy-btn").forEach(btn=>btn.addEventListener("click",async()=>{
+  const text=btn.dataset.copy;
+  try{await navigator.clipboard.writeText(text)}
+  catch(e){const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove()}
+  const label=btn.textContent;btn.textContent="Tersalin ✓";btn.classList.add("copied");
+  setTimeout(()=>{btn.textContent=label;btn.classList.remove("copied")},1600);
+}));
+if("IntersectionObserver" in window){
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.08});
+  document.querySelectorAll("main>section,.stats").forEach(el=>{el.classList.add("reveal");io.observe(el)});
+}
+</script>
+</body>
+</html>

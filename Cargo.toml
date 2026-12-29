@@ -40,13 +40,19 @@ eframe = { version = "0.38.1", default-features = false, features = ["accesskit"
 rfd = "0.18"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_Security", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Media_SpeechSynthesis", "Media_Core", "Storage_Streams", "Foundation", "Foundation_Collections"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["x11", "wayland", "accesskit"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland"] }
+libc = "0.2"
+
 [target.'cfg(target_os = "android")'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["android-native-activity"] }
 jni = "0.22"
 libc = "0.2"
 winit = "0.30"
 
-[build-dependencies]
+[target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
 [target.'cfg(windows)'.dev-dependencies]

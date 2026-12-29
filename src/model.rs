@@ -898,6 +898,9 @@ pub struct Clip {
     /// Buram gerak seperti kamera sungguhan, 0..1.
     #[serde(default)]
     pub motion_blur: f32,
+    /// Warna klip di timeline, dipilih per klip lewat klik kanan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline_color: Option<String>,
 }
 
 impl Clip {
@@ -946,6 +949,7 @@ impl Clip {
             figure: Figure::default(),
             relight: None,
             motion_blur: 0.0,
+            timeline_color: None,
         }
     }
     pub fn src_len(&self) -> f64 {

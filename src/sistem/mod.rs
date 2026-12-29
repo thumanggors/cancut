@@ -1,8 +1,12 @@
-//! Semua yang berbeda antara Windows dan Android berada di folder ini.
+//! Semua yang berbeda antara Windows, Android, dan Linux berada di folder ini.
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub use self::windows::*;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use self::linux::*;
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(target_os = "android")]

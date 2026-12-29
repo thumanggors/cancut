@@ -58,6 +58,8 @@ pub struct Entry {
 pub struct Settings {
     /// "system", "dark", atau "light"
     pub theme: String,
+    /// Warna aksen pilihan pengguna, misalnya "cyan", "ungu", atau "pink".
+    pub accent: String,
     pub provider: String,
     pub models: BTreeMap<String, String>,
     pub local_url: String,
@@ -78,11 +80,14 @@ pub struct Settings {
     pub moving_cards: bool,
     /// Pratinjau memakai salinan ringan 540p; mati = salinan lebih tajam.
     pub proxy: bool,
+    /// Shortcut pilihan pengguna: id aksi -> kombinasi tombol, misalnya "Ctrl+Shift+Z".
+    pub shortcuts: BTreeMap<String, String>,
 }
 impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: if crate::sistem::PONSEL { "light" } else { "dark" }.into(),
+            accent: "cyan".into(),
             provider: if crate::sistem::PONSEL { "openrouter" } else { "claude_cli" }.into(),
             models: BTreeMap::new(),
             local_url: "http://localhost:11434/v1".into(),
@@ -97,6 +102,7 @@ impl Default for Settings {
             list_view: false,
             moving_cards: true,
             proxy: true,
+            shortcuts: BTreeMap::new(),
         }
     }
 }

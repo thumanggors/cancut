@@ -73,6 +73,12 @@ impl App {
     pub(crate) fn packed(&self, clips: &[u64]) -> bool {
         self.settings.pack && self.p.tracks.iter().find(|t| t.kind == TrackKind::Video).is_some_and(|t| !clips.is_empty() && clips.iter().all(|id| t.clips.iter().any(|c| c.id == *id)))
     }
+    pub(crate) fn zoom_timeline(&mut self, factor: f32) {
+        let old = self.tl.zoom;
+        self.tl.zoom = (self.tl.zoom * factor).clamp(2.0, 800.0);
+        let x = (secs(self.playhead) - self.tl.scroll) * old as f64;
+        self.tl.scroll = (secs(self.playhead) - x / self.tl.zoom as f64).max(0.0);
+    }
     /// Lebar kepala track.
     fn head(&self) -> f32 {
         if self.small { 40.0 } else { HEAD }
@@ -102,7 +108,7 @@ impl App {
         }
         ui.separator();
         let any = self.p.clips().next().is_some();
-        let sel = !self.selection.is_empty();
+        let sel = !self.selection.is_empty() || self.range_selection.is_some_and(|(a, b)| b > a);
         if btn(ui, any, ic::SCISSORS, "Potong", "S") {
             self.split();
         }
@@ -117,6 +123,23 @@ impl App {
         }
         if btn(ui, sel, ic::ARROWS_IN_LINE_HORIZONTAL, "Hapus dan rapatkan", "Shift+Delete") {
             self.delete(true);
+        }
+        let blade = ui.add(egui::Button::new(RichText::new("Pisau").color(if self.blade_mode { c.on_accent } else { c.text })).fill(if self.blade_mode { c.accent } else { c.raised }));
+        blade.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, self.blade_mode, "Mode pisau"));
+        if blade.on_hover_text("Mode pisau (B): klik klip untuk memotong di titik itu. A untuk mode pilih.").clicked() {
+            self.blade_mode = !self.blade_mode;
+            if self.blade_mode {
+                self.marquee_drag = None;
+                self.say("Mode pisau menyala. Klik klip di timeline untuk memotong di titik itu.");
+            }
+        }
+        if let Some((a, b)) = self.range_selection.filter(|(a, b)| b > a) {
+            ui.label(RichText::new(format!("Rentang I/O {:.2} dtk", secs(b - a))).color(c.accent).small());
+            if ui.small_button("Batal rentang").clicked() {
+                self.range_selection = None;
+                self.range_anchor = None;
+                self.marquee_drag = None;
+            }
         }
         ui.separator();
         if btn(ui, any, ic::BOOKMARK_SIMPLE, "Penanda", "M") {
@@ -288,6 +311,35 @@ impl App {
         let (zoom, scroll) = (self.tl.zoom, self.tl.scroll);
         let x_of = move |t: Ticks| lane.left() + ((secs(t) - scroll) * zoom as f64) as f32;
         let t_of = move |x: f32| ticks(scroll + ((x - lane.left()) / zoom) as f64);
+        // Marquee seperti Photoshop/desktop: seret membentuk kotak seleksi,
+        // klip/sequence yang kena kotak terpilih. Kotak hanya tampil selama
+        // mouse ditahan; setelah dilepas hanya highlight klip yang menetap.
+        // Klik biasa tetap memilih satu klip/garis putar. Alt+seret dan seret
+        // bilah nama klip tetap memindahkan klip; pegangan tepi tetap trim.
+        let mut marquee_released = false;
+        if !hp && !self.blade_mode {
+            let body_lane = Rect::from_min_max(pos2(lane.left(), lane.top() + RULER), lane.max);
+            let (pressed, dragging, released, pos, alt) = ui.input(|i| {
+                let p = &i.pointer;
+                (p.button_pressed(egui::PointerButton::Primary), p.is_decidedly_dragging(), p.any_released(), p.latest_pos().or(p.interact_pos()), i.modifiers.alt)
+            });
+            if pos.is_some_and(|q| body_lane.contains(q)) {
+                ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+            }
+            if pressed && !alt {
+                if let Some(q) = pos.filter(|q| body_lane.contains(*q)) {
+                    self.marquee_drag = Some((q, q));
+                }
+            }
+            if (dragging || released) && !alt {
+                if let (Some((origin, _)), Some(q)) = (self.marquee_drag, pos) {
+                    self.marquee_drag = Some((origin, q));
+                }
+            }
+            marquee_released = released && self.marquee_drag.is_some();
+        } else {
+            self.marquee_drag = None;
+        }
 
         // Penggaris
         let ruler = Rect::from_min_size(lane.min, vec2(lane.width(), RULER));
@@ -296,6 +348,11 @@ impl App {
         if (rr.clicked() || rr.dragged() && !hp)
             && let Some(q) = rr.interact_pointer_pos()
         {
+            if rr.clicked() {
+                self.selection.clear();
+                self.range_selection = None;
+                self.range_anchor = None;
+            }
             let t = t_of(q.x);
             let t = if rr.dragged() { t } else { self.snap(t, &[]).0 };
             self.seek(t / self.p.frame_ticks() * self.p.frame_ticks());
@@ -381,6 +438,8 @@ impl App {
                     && q.x > lane.left()
                 {
                     self.selection.clear();
+                    self.range_selection = None;
+                    self.range_anchor = None;
                     if !hp {
                         self.seek(t_of(q.x) / p.frame_ticks() * p.frame_ticks());
                     }
@@ -564,6 +623,56 @@ impl App {
             }
         }
         let lp = paint.with_clip_rect(lane);
+        if let Some((origin, current)) = self.marquee_drag {
+            let marquee = Rect::from_two_pos(origin, current);
+            if marquee.width() >= 4.0 || marquee.height() >= 4.0 {
+                let mut picked = vec![];
+                for (track_id, _, lr) in &lanes {
+                    if let Some(track) = p.track(*track_id).filter(|t| !t.locked) {
+                        for cl in &track.clips {
+                            let r = Rect::from_min_max(pos2(x_of(cl.start), lr.top() + 1.0), pos2(x_of(cl.end()).max(x_of(cl.start) + 2.0), lr.bottom() - 1.0));
+                            if r.intersects(marquee) {
+                                picked.push(cl.id);
+                            }
+                        }
+                    }
+                }
+                self.selection = picked;
+                self.range_selection = None;
+                self.range_anchor = None;
+                if marquee_released {
+                    let n = self.selection.len();
+                    self.marquee_drag = None;
+                    if n > 0 {
+                        self.say(format!("{n} klip terpilih. D hapus, Ctrl+Shift+D atau Shift+Delete hapus dan rapatkan, Esc batal."));
+                    }
+                } else {
+                    lp.rect(marquee.intersect(lane), 0, c.accent.gamma_multiply(0.22), Stroke::new(1.5, c.accent), StrokeKind::Inside);
+                }
+            } else if marquee_released {
+                // Klik biasa di mana saja yang bukan klip langsung deselect.
+                // Klik klip ditangani clip() dan tetap memilih klip itu.
+                let hit_clip = lanes.iter().any(|(track_id, _, lr)| {
+                    p.track(*track_id).is_some_and(|track| {
+                        track.clips.iter().any(|cl| {
+                            let r = Rect::from_min_max(pos2(x_of(cl.start), lr.top() + 1.0), pos2(x_of(cl.end()).max(x_of(cl.start) + 2.0), lr.bottom() - 1.0));
+                            r.contains(current)
+                        })
+                    })
+                });
+                if !hit_clip {
+                    self.selection.clear();
+                    self.range_selection = None;
+                    self.range_anchor = None;
+                }
+                self.marquee_drag = None;
+            }
+        }
+        if let Some((a, b)) = self.range_selection.filter(|(a, b)| b > a) {
+            let r = Rect::from_min_max(pos2(x_of(a), lane.top()), pos2(x_of(b), lane.bottom()));
+            lp.rect(r, 0, c.accent.gamma_multiply(0.28), Stroke::new(2.0, c.accent), StrokeKind::Inside);
+            lp.text(pos2(r.center().x, ruler.center().y), Align2::CENTER_CENTER, format!("Rentang I/O {:.2} dtk", secs(b - a)), FontId::proportional(11.0), c.text);
+        }
         if let Some(g) = guide {
             lp.vline(x_of(g), body.y_range(), Stroke::new(1.0, c.ok));
         }
@@ -657,18 +766,35 @@ impl App {
         let paint = ui.painter().with_clip_rect(vis.intersect(ui.clip_rect()));
         let media = cl.media_id().and_then(|m| p.media(m));
         let name = clip_name(p, cl);
-        let base = match t.kind {
-            _ if cl.content == Content::Adjust => c.fx,
-            TrackKind::Video => c.video,
-            TrackKind::Audio => c.audio,
-            TrackKind::Text => c.title,
+        let group = matches!(cl.content, Content::Group(_));
+        let custom = cl.timeline_color.as_deref();
+        let group_color = super::theme::accent_color(ui.ctx(), custom.unwrap_or("ungu"));
+        let base = if let Some(id) = custom {
+            super::theme::clip_color(ui.ctx(), id)
+        } else {
+            match t.kind {
+                _ if group => super::theme::clip_color(ui.ctx(), "ungu"),
+                _ if cl.content == Content::Adjust => c.fx,
+                TrackKind::Video => c.video,
+                TrackKind::Audio => super::theme::clip_color(ui.ctx(), "hijau"),
+                TrackKind::Text => c.title,
+            }
         };
         let selected = self.selection.contains(&cl.id);
         let id = ui.scope_id().with(("klip", cl.id));
-        let resp = ui.interact(vis, id, if t.locked || (self.small && !selected) { Sense::click() } else { Sense::click_and_drag() });
+        let resp = ui.interact(vis, id, if t.locked || self.blade_mode || (self.small && !selected) { Sense::click() } else { Sense::click_and_drag() });
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, format!("Klip {name}")));
         let dim = t.hidden || (t.kind == TrackKind::Audio && t.muted);
         paint.rect_filled(r, 5, if dim { base.gamma_multiply(0.4) } else { base });
+        if group {
+            // Penanda grup: garis warna penuh di atas dan lencana GRUP.
+            paint.rect_filled(Rect::from_min_max(r.left_top(), pos2(r.right(), r.top() + 4.0)), 2, group_color);
+            let badge = Rect::from_min_size(pos2(r.right() - 48.0, r.top() + 6.0), vec2(42.0, 15.0));
+            if badge.left() > r.left() + 24.0 {
+                paint.rect_filled(badge, 4, group_color);
+                paint.text(badge.center(), Align2::CENTER_CENTER, "GRUP", FontId::new(9.5, egui::FontFamily::Name("bold".into())), Color32::BLACK);
+            }
+        }
 
         let strip = t.kind == TrackKind::Video;
         // Di HP gambarnya memenuhi klip, tanpa nama file.
@@ -765,9 +891,22 @@ impl App {
                 ui.painter().with_clip_rect(lane.intersect(ui.clip_rect())).text(b.center(), Align2::CENTER_CENTER, ic::ARROWS_LEFT_RIGHT, FontId::proportional(12.0), c.text);
             }
         }
-        paint.rect_stroke(r, 5, if selected { Stroke::new(2.0, c.chosen) } else { Stroke::new(1.0, Color32::from_black_alpha(70)) }, StrokeKind::Inside);
+        paint.rect_stroke(r, 5, if selected { Stroke::new(2.0, c.chosen) } else if group { Stroke::new(2.0, group_color) } else { Stroke::new(1.0, Color32::from_black_alpha(70)) }, StrokeKind::Inside);
 
-        if resp.clicked() || resp.secondary_clicked() {
+        if self.blade_mode && !t.locked {
+            ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+        }
+        if resp.clicked() && self.blade_mode && !t.locked {
+            if let Some(q) = resp.interact_pointer_pos() {
+                let at = cl.start + ticks(((q.x - r.left()) / z) as f64);
+                if at > cl.start && at < cl.end() {
+                    self.seek(at);
+                    cmds.push(Command::SplitClip { clip: Some(cl.id), at: secs(at) });
+                }
+            }
+        } else if resp.clicked() || resp.secondary_clicked() {
+            self.range_selection = None;
+            self.range_anchor = None;
             let multi = self.multi || ui.input(|i| i.modifiers.command || i.modifiers.shift);
             if multi {
                 if selected { self.selection.retain(|x| *x != cl.id) } else { self.selection.push(cl.id) }
@@ -778,10 +917,16 @@ impl App {
         if resp.drag_started_by(egui::PointerButton::Primary)
             && let Some(q) = ui.input(|i| i.pointer.press_origin())
         {
-            if !selected {
-                self.selection = vec![cl.id];
+            let alt = ui.input(|i| i.modifiers.alt);
+            let name_strip = !self.small && q.y <= r.top() + 17.0;
+            if self.small || alt || name_strip {
+                self.marquee_drag = None;
+                self.range_selection = None;
+                if !selected {
+                    self.selection = vec![cl.id];
+                }
+                self.tl.drag = Some(Drag { clip: cl.id, kind: Kind::Move, grab: ticks(((q.x - r.left()) / z) as f64), at: q });
             }
-            self.tl.drag = Some(Drag { clip: cl.id, kind: Kind::Move, grab: ticks(((q.x - r.left()) / z) as f64), at: q });
         }
         resp.context_menu(|ui| {
             let mut act = |ui: &mut egui::Ui, l: &str, m: Command| {
@@ -800,6 +945,25 @@ impl App {
                 act(ui, "Cari ketukan musik", Command::AddBeats { clip: cl.id });
                 act(ui, "Buang bagian hening", Command::RemoveSilence { clip: cl.id, threshold_db: -38.0, min_silence: 0.6, padding: 0.12 });
             }
+            let mut picked_color: Option<Command> = None;
+            ui.menu_button("Ganti warna", |ui| {
+                for (id, label, ..) in super::theme::ACCENTS {
+                    let selected = cl.timeline_color.as_deref() == Some(*id);
+                    ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+                        ui.painter().circle_filled(rect.center(), 7.0, super::theme::accent_color(ui.ctx(), id));
+                        if ui.selectable_label(selected, *label).clicked() {
+                            picked_color = Some(Command::SetClip { clip: cl.id, set: crate::commands::ClipPatch { timeline_color: Some(Some((*id).into())), ..Default::default() } });
+                            ui.close();
+                        }
+                    });
+                }
+                ui.separator();
+                if ui.button("Warna bawaan").clicked() {
+                    picked_color = Some(Command::SetClip { clip: cl.id, set: crate::commands::ClipPatch { timeline_color: Some(None), ..Default::default() } });
+                    ui.close();
+                }
+            });
             ui.separator();
             act(ui, "Hapus", Command::DeleteClips { clips: vec![cl.id], ripple: false });
             act(ui, "Hapus dan rapatkan", Command::DeleteClips { clips: vec![cl.id], ripple: true });
@@ -807,10 +971,13 @@ impl App {
                 ui.separator();
                 self.join_menu(ui);
             }
+            if let Some(cmd) = picked_color {
+                cmds.push(cmd);
+            }
         });
         // Pegangan trim di kedua tepi
         let grip = if self.small { 16.0 } else { 7.0 };
-        if !t.locked && r.width() > 2.0 * grip && (!self.small || selected) {
+        if !t.locked && !self.blade_mode && r.width() > 2.0 * grip && (!self.small || selected) {
             for (e, x) in [(Edge::Start, r.left()), (Edge::End, r.right())] {
                 let g = Rect::from_min_max(pos2(if e == Edge::Start { x } else { x - grip }, r.top()), pos2(if e == Edge::Start { x + grip } else { x }, r.bottom()));
                 if !g.intersects(lane) {
@@ -821,6 +988,8 @@ impl App {
                     paint.rect_filled(g.shrink2(vec2(2.0, 8.0)), 2, Color32::from_white_alpha(if h.hovered() { 230 } else { 130 }));
                 }
                 if h.drag_started() {
+                    self.marquee_drag = None;
+                    self.range_selection = None;
                     self.selection = vec![cl.id];
                     self.tl.drag = Some(Drag { clip: cl.id, kind: Kind::Trim(e), grab: 0, at: g.center() });
                 }

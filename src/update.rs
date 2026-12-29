@@ -15,19 +15,28 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub enum Device {
     Windows,
     Android,
+    Linux,
 }
 impl Device {
-    pub const HERE: Device = if crate::sistem::PONSEL { Device::Android } else { Device::Windows };
+    pub const HERE: Device = if crate::sistem::PONSEL {
+        Device::Android
+    } else if cfg!(target_os = "linux") {
+        Device::Linux
+    } else {
+        Device::Windows
+    };
     pub fn list(self) -> &'static str {
         match self {
             Device::Windows => "pembaruan.json",
             Device::Android => "pembaruan-android.json",
+            Device::Linux => "pembaruan-linux.json",
         }
     }
     fn ext(self) -> &'static str {
         match self {
             Device::Windows => ".exe",
             Device::Android => ".apk",
+            Device::Linux => ".deb",
         }
     }
 }

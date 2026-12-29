@@ -137,6 +137,8 @@ pub struct ClipPatch {
     pub relight: Option<Option<Relight>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub motion_blur: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "some")]
+    pub timeline_color: Option<Option<String>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -271,6 +273,8 @@ pub enum Command {
     AddSubtitles { items: Vec<SubtitleItem>, #[serde(default)] style: TextPatch },
     AutoSubtitle { #[serde(default)] clips: Vec<u64>, #[serde(default)] style: TextPatch },
     DeleteClips { clips: Vec<u64>, #[serde(default)] ripple: bool },
+    /// Hapus semua isi timeline pada rentang detik ini; track terkunci tidak disentuh.
+    DeleteRange { start: f64, end: f64, #[serde(default)] ripple: bool },
     MoveClip { clip: u64, start: f64, #[serde(default)] track: Option<u64> },
     MoveClips { clips: Vec<u64>, delta: f64 },
     TrimClip { clip: u64, edge: Edge, to: f64, #[serde(default)] ripple: bool },
@@ -499,6 +503,8 @@ pub fn label(c: &Command) -> String {
         AddText { .. } => "Tambah teks",
         AddSubtitles { .. } | AutoSubtitle { .. } => "Tambah subtitle",
         DeleteClips { .. } => "Hapus klip",
+        DeleteRange { ripple: true, .. } => "Hapus rentang dan rapatkan",
+        DeleteRange { .. } => "Hapus rentang",
         MoveClip { .. } | MoveClips { .. } => "Geser klip",
         TrimClip { .. } => "Trim klip",
         SplitClip { .. } => "Potong klip",
@@ -719,6 +725,9 @@ fn patch(p: &mut Project, id: u64, s: &ClipPatch) -> Result<()> {
     }
     macro_rules! set { ($($f:ident),*) => { $( if let Some(v) = &s.$f { c.$f = v.clone(); } )* } }
     set!(muted, keep_pitch, denoise_audio, lut, chroma, mask, remove_bg, follow, blend);
+    if let Some(v) = &s.timeline_color {
+        c.timeline_color = v.clone().filter(|id| ["cyan","biru","ungu","pink","merah","oranye","kuning","hijau"].contains(&id.as_str()));
+    }
     if let Some(v) = &s.fx {
         c.fx = v.iter().filter(|f| f.amount.is_finite() && f.speed.is_finite()).map(|f| Fx { amount: f.amount.clamp(0.0, 1.0), speed: f.speed.clamp(0.0, 4.0), ..*f }).take(MAX_FX).collect();
     }
@@ -1018,6 +1027,47 @@ fn run(p: &mut Project, cmd: &Command, sv: &dyn Services) -> Result<Value> {
                 }
             }
             Ok(Value::Null)
+        }
+        DeleteRange { start, end, ripple } => {
+            let (start, end) = (time(*start)?.max(0), time(*end)?.max(0));
+            if end <= start {
+                bail!("Rentang kosong");
+            }
+            // Potong klip yang menyeberangi batas blok supaya hanya bagian di dalam yang hilang.
+            for at in [start, end] {
+                let ids: Vec<u64> = p.tracks.iter().filter(|t| !t.locked).flat_map(|t| &t.clips)
+                    .filter(|c| at >= c.start + MIN_CLIP && at <= c.end() - MIN_CLIP)
+                    .map(|c| c.id).collect();
+                for id in ids {
+                    let _ = split(p, id, at);
+                }
+            }
+            let mut deleted = Vec::new();
+            for t in p.tracks.iter_mut().filter(|t| !t.locked) {
+                t.clips.retain(|c| {
+                    let inside = c.start >= start - MIN_CLIP && c.end() <= end + MIN_CLIP && c.end() > start && c.start < end;
+                    if inside { deleted.push(c.id); }
+                    !inside
+                });
+            }
+            for c in p.tracks.iter_mut().flat_map(|t| &mut t.clips) {
+                if c.follow.is_some_and(|f| deleted.contains(&f.clip)) {
+                    c.follow = None;
+                }
+            }
+            if *ripple {
+                let by = end - start;
+                for t in p.tracks.iter_mut().filter(|t| !t.locked) {
+                    for c in t.clips.iter_mut().filter(|c| c.start >= end) {
+                        c.start = (c.start - by).max(0);
+                    }
+                }
+                p.markers.retain(|m| *m < start || *m >= end);
+                for m in p.markers.iter_mut().filter(|m| **m >= end) {
+                    *m -= by;
+                }
+            }
+            Ok(json!({"deleted": deleted.len(), "start": secs(start), "end": secs(end)}))
         }
         MoveClip { clip, start, track } => {
             let at = time(*start)?.max(0);

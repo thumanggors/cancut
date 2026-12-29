@@ -1,4 +1,5 @@
 //! Dialog ekspor dan pengaturan.
+use super::shortcuts;
 use super::App;
 use super::theme::{bold, modal, pal};
 use crate::export::{Codec, Engine, Progress, SIZES, Settings, canvas, engines, estimate_bytes, free_bytes, human, recommended_kbps, run, run_audio};
@@ -415,6 +416,31 @@ impl App {
         if !self.show_settings {
             return;
         }
+        if let Some(id) = self.shortcut_capture {
+            let pressed = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+                    _ => None,
+                })
+            });
+            if let Some((key, modifiers)) = pressed {
+                ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { pressed: true, .. })));
+                if key == egui::Key::Escape {
+                    self.shortcut_capture = None;
+                    self.shortcut_message = Some("Penggantian shortcut dibatalkan.".into());
+                } else {
+                    let chord = shortcuts::Chord::from_event(modifiers, key);
+                    if let Some(other) = shortcuts::conflict(&self.settings.shortcuts, id, chord) {
+                        self.shortcut_message = Some(format!("{} sudah dipakai untuk {other}. Pilih tombol lain, atau tekan Esc untuk batal.", chord.label()));
+                    } else {
+                        self.settings.shortcuts.insert(id.into(), chord.encode());
+                        self.save_settings();
+                        self.shortcut_capture = None;
+                        self.shortcut_message = Some(format!("Shortcut tersimpan: {}", chord.label()));
+                    }
+                }
+            }
+        }
         let r = modal(ctx, "pengaturan").show(ctx, |ui| {
             super::theme::fit(ui, 480.0);
             ui.heading("Pengaturan");
@@ -424,9 +450,26 @@ impl App {
             super::theme::reveal(ui);
             ui.horizontal(|ui| {
                 ui.label("Tema");
-                for (id, l) in [("dark", "Gelap"), ("light", "Terang"), ("system", if crate::sistem::PONSEL { "Ikuti HP" } else { "Ikuti Windows" })] {
+                for (id, l) in [("dark", "Gelap"), ("light", "Terang"), ("system", if crate::sistem::PONSEL { "Ikuti HP" } else if cfg!(target_os = "linux") { "Ikuti sistem" } else { "Ikuti Windows" })] {
                     if ui.selectable_label(self.settings.theme == id, l).clicked() {
                         self.set_theme(ctx, id);
+                    }
+                }
+            });
+            ui.label("Warna aksen");
+            ui.horizontal_wrapped(|ui| {
+                for (id, label, ..) in super::theme::ACCENTS {
+                    let selected = self.settings.accent == *id;
+                    let (rect, response) = ui.allocate_exact_size(egui::vec2(58.0, 48.0), egui::Sense::click());
+                    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, *label));
+                    let center = rect.center_top() + egui::vec2(0.0, 16.0);
+                    ui.painter().circle_filled(center, 13.0, super::theme::accent_color(ctx, id));
+                    if selected || response.hovered() {
+                        ui.painter().circle_stroke(center, 16.0, egui::Stroke::new(if selected { 2.5 } else { 1.0 }, if selected { c.text } else { c.dim }));
+                    }
+                    ui.painter().text(rect.center_bottom() + egui::vec2(0.0, -7.0), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(11.5), if selected { c.text } else { c.dim });
+                    if response.on_hover_text(format!("Warna aksen {label}")).clicked() {
+                        self.set_accent(ctx, id);
                     }
                 }
             });
@@ -478,15 +521,37 @@ impl App {
             self.update_settings(ui);
             ui.separator();
             if !self.small {
-            ui.label(bold("Tombol cepat"));
-            egui::Grid::new("tombol").num_columns(4).spacing([14.0, 4.0]).show(ui, |ui| {
-                for (i, (k, t)) in [("Spasi", "Putar/jeda"), ("Ctrl+B", "Potong"), ("Ctrl+Shift+B", "Potong semua track"), ("Q / W", "Buang kiri/kanan"), ("Delete", "Hapus"), ("Shift+Delete", "Hapus dan rapatkan"), ("Alt + tarik tepi", "Trim dan rapatkan"), ("Ctrl+Z / Y", "Urungkan/ulangi"), ("← / →", "Satu frame"), ("M", "Penanda"), ("Ctrl+T", "Tambah teks"), ("Ctrl+G", "Klip gabungan"), ("P / N", "Magnet/tempel otomatis"), ("Ctrl+I / E", "Impor/ekspor")].into_iter().enumerate() {
-                    ui.label(RichText::new(k).monospace().color(c.accent));
-                    ui.label(t);
-                    if i % 2 == 1 {
-                        ui.end_row();
+            ui.label(bold("Pengaturan shortcut"));
+            ui.label(RichText::new("Klik tombol shortcut, lalu tekan tombol baru. Esc untuk batal.").color(c.dim).small());
+            if let Some(message) = &self.shortcut_message {
+                ui.label(RichText::new(message).color(c.accent).small());
+            }
+            egui::Grid::new("shortcut").num_columns(3).spacing([14.0, 6.0]).show(ui, |ui| {
+                for action in shortcuts::ACTIONS {
+                    ui.label(action.label);
+                    let chord = shortcuts::chord_for(&self.settings.shortcuts, action.id);
+                    let capturing = self.shortcut_capture == Some(action.id);
+                    let text = if capturing { "Tekan tombol…".into() } else { chord.label() };
+                    if ui.add_sized([150.0, 30.0], egui::Button::new(RichText::new(text).monospace()).selected(capturing)).clicked() {
+                        self.shortcut_capture = Some(action.id);
+                        self.shortcut_message = Some(format!("Tekan shortcut baru untuk {}. Esc untuk batal.", action.label));
                     }
+                    let aliases: Vec<String> = action.aliases.iter()
+                        .filter(|alias| shortcuts::alias_free(&self.settings.shortcuts, action.id, **alias))
+                        .map(|alias| alias.label())
+                        .collect();
+                    ui.label(RichText::new(if aliases.is_empty() { String::new() } else { format!("alias {}", aliases.join(", ")) }).color(c.dim).small());
+                    ui.end_row();
                 }
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Reset shortcut ke default").clicked() {
+                    self.settings.shortcuts.clear();
+                    self.shortcut_capture = None;
+                    self.save_settings();
+                    self.shortcut_message = Some("Shortcut dikembalikan ke default: C cut, D hapus, B mode pisau, A mode pilih, I/O awal/akhir blok.".into());
+                }
+                ui.label(RichText::new("CapCut: Ctrl+B potong, Ctrl+Shift+B semua track, Ctrl+Shift+D hapus rapatkan, Ctrl+S simpan, Ctrl+=/- zoom timeline").color(c.dim).small());
             });
             ui.separator();
             }
@@ -502,6 +567,7 @@ impl App {
         });
         if r.inner || r.should_close() {
             self.show_settings = false;
+            self.shortcut_capture = None;
         }
     }
 }

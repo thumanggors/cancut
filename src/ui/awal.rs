@@ -349,7 +349,7 @@ impl App {
     /// Warna di belakang seluruh beranda komputer.
     pub(crate) fn backdrop(&mut self, ui: &egui::Ui) {
         let c = pal(ui.ctx());
-        let r = ui.max_rect();
+        let r = ui.available_rect_before_wrap();
         let top = color(if ui.ctx().theme() == egui::Theme::Dark { 0x01252C } else { 0xBFE6EA });
         ui.painter().rect_filled(r, 0, c.bg);
         fade(ui.painter(), Rect::from_min_size(r.min, vec2(r.width(), r.height() * 0.6)), top, c.bg);

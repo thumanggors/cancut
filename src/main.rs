@@ -1,4 +1,4 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 //! CanCut. Tanpa argumen: membuka editor. Dengan argumen: beberapa perintah baris perintah.
 use cancut::export::{Codec, Engine, Progress, Settings, recommended_kbps};
 use cancut::{media, store};
@@ -43,7 +43,7 @@ fn cli(a: &[String]) -> anyhow::Result<()> {
                 cancut::secrets::delete(p.id())?;
             }
             cancut::akun::Account::new().forget()?;
-            println!("Semua API key dan login Google CanCut dihapus dari Windows Credential Manager");
+            println!("Semua API key dan login Google CanCut dihapus dari penyimpanan rahasia sistem");
         }
         "ekspor" => {
             let (Some(p), Some(o)) = (a.get(1), a.get(2)) else { anyhow::bail!("Sebutkan file proyek dan file hasil") };
@@ -112,7 +112,7 @@ fn main() -> ExitCode {
     match cancut::ui::launch(o) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("CanCut").set_description(format!("CanCut tidak bisa dibuka.\n{e}")).show();
             eprintln!("Galat: {e}");
             ExitCode::FAILURE

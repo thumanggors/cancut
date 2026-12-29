@@ -604,7 +604,7 @@ fn encode(p: &Project, lib: &Arc<Library>, s: &Settings, e: Engine, wav: &Path, 
     c.args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-video_size", &format!("{w}x{h}"), "-framerate", &s.fps.to_string()]);
     c.args(["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]);
     // FFmpeg baru (dipakai di Android) mengatur antreannya sendiri dan menolak opsi ini.
-    let queue = |n: &'static str| if crate::sistem::PONSEL { vec![] } else { vec!["-thread_queue_size", n] };
+    let queue = |n: &'static str| if crate::sistem::PONSEL || cfg!(target_os = "linux") { vec![] } else { vec!["-thread_queue_size", n] };
     c.args(queue("8")).args(["-i", "pipe:0"]);
     // Untuk MP4, FFmpeg memanasi chip HP dengan satu gambar lalu mengosongkannya, dan sebagian chip
     // macet sesudah itu. Aliran TS tidak butuh pemanasan; MP4-nya dirakit di `assemble`.
@@ -622,7 +622,7 @@ fn encode(p: &Project, lib: &Arc<Library>, s: &Settings, e: Engine, wav: &Path, 
     }
     c.args(["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]);
     let mp4 = |c: &mut Command| {
-        if crate::sistem::PONSEL {
+        if crate::sistem::PONSEL || cfg!(target_os = "linux") {
             // Penyandi suara bawaan FFmpeg 9.1 berputar tanpa henti pada bunyi yang muncul dari hening.
             c.args(["-aac_coder", "fast"]);
         }

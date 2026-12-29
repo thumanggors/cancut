@@ -68,8 +68,56 @@ pub const LIGHT: Palette = Palette {
     stage: c(0xEDEFF2),
 };
 
+/// Pilihan warna aksen: id, label, warna tema gelap, warna tema terang,
+/// teks di atas aksen gelap, teks di atas aksen terang.
+pub const ACCENTS: &[(&str, &str, u32, u32, u32, u32)] = &[
+    ("cyan", "Cyan", 0x2CC6D4, 0x0A7480, 0x03191C, 0xFFFFFF),
+    ("biru", "Biru", 0x60A5FA, 0x2563EB, 0x07182E, 0xFFFFFF),
+    ("ungu", "Ungu", 0x9D8CFF, 0x6D4AC8, 0x160B33, 0xFFFFFF),
+    ("pink", "Pink", 0xFF7EB6, 0xC2185B, 0x2B0718, 0xFFFFFF),
+    ("merah", "Merah", 0xFF7A7A, 0xB91C1C, 0x2B0707, 0xFFFFFF),
+    ("oranye", "Oranye", 0xFFA94D, 0xC2410C, 0x2B1200, 0xFFFFFF),
+    ("kuning", "Kuning", 0xFACC15, 0xA16207, 0x2B2100, 0xFFFFFF),
+    ("hijau", "Hijau", 0x4ADE80, 0x15803D, 0x052E16, 0xFFFFFF),
+];
+
+fn accent_id(ctx: &egui::Context) -> String {
+    ctx.data(|d| d.get_temp::<String>(egui::Id::unique("warna-aksen"))).unwrap_or_else(|| "cyan".into())
+}
+
+fn palette_for(theme: Theme, accent: &str) -> Palette {
+    let mut p = if theme == Theme::Dark { DARK } else { LIGHT };
+    if let Some((_, _, dark, light, on_dark, on_light)) = ACCENTS.iter().find(|a| a.0 == accent) {
+        if theme == Theme::Dark {
+            p.accent = c(*dark);
+            p.on_accent = c(*on_dark);
+        } else {
+            p.accent = c(*light);
+            p.on_accent = c(*on_light);
+        }
+    }
+    p
+}
+
+pub fn accent_color(ctx: &egui::Context, id: &str) -> Color32 {
+    palette_for(ctx.theme(), id).accent
+}
+
+/// Warna isian klip dari pilihan yang sama dengan aksen, dibuat lebih redup
+/// supaya nama klip dan gelombang suara tetap terbaca.
+pub fn clip_color(ctx: &egui::Context, id: &str) -> Color32 {
+    accent_color(ctx, id).gamma_multiply(if ctx.theme() == Theme::Dark { 0.52 } else { 0.42 })
+}
+
 pub fn pal(ctx: &egui::Context) -> Palette {
-    if ctx.theme() == Theme::Dark { DARK } else { LIGHT }
+    palette_for(ctx.theme(), &accent_id(ctx))
+}
+
+/// Terapkan warna aksen dan segarkan gaya widget yang memakai aksen.
+pub fn apply_accent(ctx: &egui::Context, id: &str) {
+    let id = if ACCENTS.iter().any(|a| a.0 == id) { id } else { "cyan" };
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("warna-aksen"), id.to_string()));
+    style(ctx, id);
 }
 
 pub fn apply(ctx: &egui::Context, name: &str) {
@@ -103,8 +151,12 @@ pub fn setup(ctx: &egui::Context) {
     }
     f.families.insert(FontFamily::Name("bold".into()), bold);
     ctx.set_fonts(f);
+    style(ctx, "cyan");
+}
 
-    for (theme, p) in [(Theme::Dark, DARK), (Theme::Light, LIGHT)] {
+fn style(ctx: &egui::Context, accent: &str) {
+    for theme in [Theme::Dark, Theme::Light] {
+        let p = palette_for(theme, accent);
         ctx.style_mut_of(theme, |s| {
             s.text_styles = [
                 (TextStyle::Small, FontId::proportional(11.5)),

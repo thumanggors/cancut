@@ -1,5 +1,6 @@
 //! Pilihan rasio aspek: "Asli" mengikuti klip pertama, lalu ukuran-ukuran umum, dan ukuran sendiri.
 use super::App;
+use super::lang::S;
 use super::theme::pal;
 use crate::commands::Command;
 use crate::model::*;
@@ -44,13 +45,14 @@ impl App {
     /// Daftar rasio. `wide` = daftar ke bawah (komputer), selain itu berderet ke samping (HP).
     pub(crate) fn ratio_list(&mut self, ui: &mut egui::Ui, wide: bool) -> bool {
         let mut hit = false;
-        if tile(ui, self.own_aspect(), "Asli", "Rasio Asli", self.p.follow, wide) {
+        if tile(ui, self.own_aspect(), self.t(S::Original), self.t(S::RatioOriginal), self.p.follow, wide) {
             self.set_ratio(None);
             hit = true;
         }
         for r in Ratio::ALL {
             let l = r.label();
-            if tile(ui, r.aspect() as f32, &l, &format!("Rasio {l}"), !self.p.follow && self.p.ratio == r, wide) {
+            let name = self.tf1(S::RatioWithName, &l);
+            if tile(ui, r.aspect() as f32, &l, &name, !self.p.follow && self.p.ratio == r, wide) {
                 self.set_ratio(Some(r));
                 hit = true;
             }
@@ -62,13 +64,13 @@ impl App {
         let id = egui::Id::unique("rasio-khusus");
         let (mut w, mut h) = ui.data(|d| d.get_temp::<(u32, u32)>(id)).unwrap_or_else(|| self.p.ratio.size(1080));
         ui.horizontal(|ui| {
-            ui.label("Khusus");
+            ui.label(self.t(S::Custom));
             let a = ui.add(egui::DragValue::new(&mut w).range(64..=8192).speed(4.0));
-            a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Lebar kanvas"));
+            a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, self.t(S::CanvasWidth)));
             ui.label("x");
             let b = ui.add(egui::DragValue::new(&mut h).range(64..=8192).speed(4.0));
-            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Tinggi kanvas"));
-            if ui.button("Pakai").clicked() {
+            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, self.t(S::CanvasHeight)));
+            if ui.button(self.t(S::Use)).clicked() {
                 self.set_ratio(Some(Ratio::of(w, h)));
             }
         });

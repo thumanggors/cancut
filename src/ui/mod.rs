@@ -42,6 +42,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use dialogs::safe_name;
+use lang::S;
 use theme::{bold, modal, pal};
 
 pub struct Options {
@@ -452,7 +453,7 @@ impl App {
             }
         }
         if let Some(id) = last {
-            self.editor.lock().unwrap().relabel(if over { "Tambah overlay" } else { "Tambah klip" });
+            self.editor.lock().unwrap().relabel(if over { self.t(S::AddOverlay) } else { self.t(S::AddClip) });
             self.selection = vec![id];
             self.sheet = None;
             if !over && let Some(c) = self.p.clip(id) {
@@ -475,7 +476,7 @@ impl App {
     /// Gabungkan klip terpilih menjadi satu klip.
     pub(crate) fn group(&mut self) {
         if self.selection.len() < 2 {
-            return self.fail("Pilih dua klip atau lebih dulu");
+            return self.fail(self.t(S::SelectTwoClips));
         }
         if let Some(id) = self.run(Command::GroupClips { clips: self.selection.clone() }).and_then(|v| v["clip"].as_u64()) {
             self.selection = vec![id];
@@ -484,19 +485,19 @@ impl App {
     }
     pub(crate) fn ungroup(&mut self) {
         let Some(id) = self.selection.iter().copied().find(|c| self.p.clip(*c).is_some_and(|c| matches!(c.content, Content::Group(_)))) else {
-            return self.fail("Pilih klip gabungan dulu");
+            return self.fail(self.t(S::SelectGroupedClip));
         };
         self.run(Command::Ungroup { clip: id });
     }
     pub(crate) fn merge(&mut self) {
         let n = self.selection.len();
         if n < 2 {
-            return self.fail("Pilih dua klip atau lebih di track yang sama");
+            return self.fail(self.t(S::SelectTwoSameTrack));
         }
         if let Some(v) = self.run(Command::MergeClips { clips: self.selection.clone() }) {
             self.selection = v["clips"].as_array().map(|v| v.iter().filter_map(|v| v.as_u64()).collect()).unwrap_or_default();
             self.multi = false;
-            self.say(if v["joined"].as_u64().unwrap_or(0) > 0 { "Potongan yang bersambung disatukan lagi" } else { "Klip dirapatkan tanpa celah. Untuk menjadikannya satu, pakai Klip gabungan." });
+            self.say(if v["joined"].as_u64().unwrap_or(0) > 0 { self.t(S::JoinedBack) } else { self.t(S::TightenedNoGap) });
         }
     }
     pub(crate) fn split_screen(&mut self, layout: Layout) {
@@ -508,12 +509,12 @@ impl App {
     pub(crate) fn toggle_pack(&mut self) {
         self.settings.pack = !self.settings.pack;
         self.save_settings();
-        self.say(if self.settings.pack { "Magnet track utama menyala" } else { "Magnet track utama mati" });
+        self.say(if self.settings.pack { self.t(S::MagnetOn) } else { self.t(S::MagnetOff) });
     }
     pub(crate) fn toggle_snap(&mut self) {
         self.settings.snap = !self.settings.snap;
         self.save_settings();
-        self.say(if self.settings.snap { "Snap menyala" } else { "Snap mati" });
+        self.say(if self.settings.snap { self.t(S::SnapOn) } else { self.t(S::SnapOff) });
     }
     pub fn undo(&mut self) {
         let l = self.editor.lock().unwrap().undo();
@@ -607,17 +608,17 @@ impl App {
     /// Minta pengguna memilih file. Di HP hasilnya menyusul lewat `news`.
     pub(crate) fn ask(&mut self, w: Want) {
         let (title, label, ext) = match w {
-            Want::Media => ("Pilih video, audio, atau gambar", "Media", MEDIA),
-            Want::Relink(_) => ("Pilih file pengganti", "Media", MEDIA),
-            Want::Lut(_) => ("Pilih LUT", "LUT", &["cube"][..]),
-            Want::Project => ("Buka file proyek", "Proyek CanCut", &["cancut", "json"][..]),
-            Want::Start(Start::Photo) => ("Pilih foto", "Foto", PHOTO),
-            Want::Start(_) => ("Pilih video atau gambar", "Media", MEDIA),
-            Want::Client => ("Pilih file JSON dari Google Cloud", "File JSON", &["json"][..]),
-            Want::Font(_) => ("Pilih file huruf", "Huruf", &["ttf", "otf", "ttc"][..]),
-            Want::Captions => ("Pilih file subtitle", "Subtitle", &["srt", "vtt", "lrc", "txt"][..]),
-            Want::Convert => ("Pilih video atau suara", "Media", CONVERT),
-            Want::Place(_) => ("Pilih video atau gambar", "Media", MEDIA),
+            Want::Media => (self.t(S::PickVideoAudioImage), "Media", MEDIA),
+            Want::Relink(_) => (self.t(S::PickReplacementFile), "Media", MEDIA),
+            Want::Lut(_) => (self.t(S::PickLut), "LUT", &["cube"][..]),
+            Want::Project => (self.t(S::OpenProjectFile), "Proyek CanCut", &["cancut", "json"][..]),
+            Want::Start(Start::Photo) => (self.t(S::PickPhoto), "Foto", PHOTO),
+            Want::Start(_) => (self.t(S::PickVideoOrImage), "Media", MEDIA),
+            Want::Client => (self.t(S::PickClientJson), "File JSON", &["json"][..]),
+            Want::Font(_) => (self.t(S::PickFontFile), "Huruf", &["ttf", "otf", "ttc"][..]),
+            Want::Captions => (self.t(S::PickSubtitleFile), "Subtitle", &["srt", "vtt", "lrc", "txt"][..]),
+            Want::Convert => (self.t(S::PickVideoOrAudio), "Media", CONVERT),
+            Want::Place(_) => (self.t(S::PickVideoOrImage), "Media", MEDIA),
         };
         self.want = Some(w);
         if let Some(v) = sistem::pick(title, label, ext, matches!(w, Want::Media | Want::Start(_) | Want::Convert | Want::Place(_))) {
@@ -788,7 +789,7 @@ impl App {
                 },
                 Msg::Translated(r) => self.translated(r),
                 Msg::Still(r) => match r {
-                    Ok(()) => self.say("Gambar disimpan"),
+                    Ok(()) => self.say(self.t(S::StillSaved)),
                     Err(e) => self.fail(e),
                 },
                 Msg::Login(b) => self.agent_ui.logged_in = Some(b),
@@ -849,12 +850,12 @@ impl App {
         if ctx.input(|i| i.viewport().close_requested()) && self.export.running() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.export.open = true;
-            self.fail("Ekspor masih berjalan. Batalkan dulu atau tunggu selesai.");
+            self.fail(self.t(S::ExportStillRunningMsg));
         }
         if ctx.input(|i| i.viewport().close_requested()) && self.converting() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.konversi.open = true;
-            self.fail("File masih diubah. Batalkan dulu atau tunggu selesai.");
+            self.fail(self.t(S::FileStillChanging));
         }
     }
 
@@ -972,7 +973,8 @@ impl App {
         ui.horizontal_centered(|ui| {
             ui.add(egui::Image::new((self.logo.id(), vec2(26.0, 26.0))));
             ui.label(bold("CanCut").size(15.0));
-            ui.menu_button(format!("Menu {}", ic::CARET_DOWN), |ui| {
+            let lang = self.settings.ui_language.clone();
+            ui.menu_button(format!("{} {}", S::ProjectMenu.pick(&lang), ic::CARET_DOWN), |ui| {
                 let go = |ui: &mut egui::Ui, l: &str, key: &str| {
                     let r = ui.add(egui::Button::new(l).shortcut_text(key)).clicked();
                     if r {
@@ -980,48 +982,48 @@ impl App {
                     }
                     r
                 };
-                if go(ui, "Daftar proyek", "") {
+                if go(ui, S::ProjectList.pick(&lang), "") {
                     self.close_project();
                 }
-                if go(ui, "Impor media…", "Ctrl+I") {
+                if go(ui, S::ImportMedia.pick(&lang), "Ctrl+I") {
                     self.pick_files();
                 }
-                if go(ui, "Impor subtitle…", "") {
+                if go(ui, S::ImportSubtitles.pick(&lang), "") {
                     self.ask(Want::Captions);
                 }
-                if go(ui, "Simpan gambar ini…", "") {
+                if go(ui, S::SaveStillMenu.pick(&lang), "") {
                     self.save_still();
                 }
-                if go(ui, "Ekspor video…", "Ctrl+E") {
+                if go(ui, S::ExportVideoMenu.pick(&lang), "Ctrl+E") {
                     self.open_export();
                 }
                 ui.separator();
-                if go(ui, "Ubah format file…", "") {
+                if go(ui, S::ChangeFormatMenu.pick(&lang), "") {
                     self.open_convert(false);
                 }
-                if go(ui, "Perkecil video…", "") {
+                if go(ui, S::ShrinkVideoMenu.pick(&lang), "") {
                     self.open_convert(true);
                 }
                 ui.separator();
-                if go(ui, "Pengaturan…", "") {
+                if go(ui, S::SettingsMenuEllipsis.pick(&lang), "") {
                     self.show_settings = true;
                 }
             });
             let (saved, err) = self.store.status();
             match err {
-                Some(e) => ui.label(RichText::new(format!("{} Gagal menyimpan", ic::WARNING)).color(c.danger)).on_hover_text(e),
-                None => ui.label(RichText::new(if saved { "Tersimpan otomatis" } else { "Menyimpan…" }).color(c.dim).small()),
+                Some(e) => ui.label(RichText::new(crate::ui::lang::tf1(&lang, S::SaveFailed, ic::WARNING)).color(c.danger)).on_hover_text(e),
+                None => ui.label(RichText::new(if saved { S::SavedAuto.pick(&lang) } else { S::Saving.pick(&lang) }).color(c.dim).small()),
             };
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let b = egui::Button::new(bold(format!("{} Ekspor", ic::EXPORT)).color(c.on_accent)).fill(c.accent);
+                let b = egui::Button::new(bold(format!("{} {}", ic::EXPORT, S::Export.pick(&lang))).color(c.on_accent)).fill(c.accent);
                 if ui.add(b).on_hover_text("Ctrl+E").clicked() {
                     self.open_export();
                 }
-                if ui.button(ic::GEAR).on_hover_text("Pengaturan").clicked() {
+                if ui.button(ic::GEAR).on_hover_text(S::SettingsMenu.pick(&lang)).clicked() {
                     self.show_settings = true;
                 }
                 let dark = ui.ctx().theme() == egui::Theme::Dark;
-                if ui.button(if dark { ic::SUN } else { ic::MOON }).on_hover_text(if dark { "Tema terang" } else { "Tema gelap" }).clicked() {
+                if ui.button(if dark { ic::SUN } else { ic::MOON }).on_hover_text(if dark { S::LightThemeLabel.pick(&lang) } else { S::DarkThemeLabel.pick(&lang) }).clicked() {
                     self.set_theme(ui.ctx(), if dark { "light" } else { "dark" });
                 }
                 self.update_pill(ui);
@@ -1032,8 +1034,9 @@ impl App {
     fn name_edit(&mut self, ui: &mut egui::Ui, align: Align2) {
         let id = egui::Id::unique("nama-proyek");
         let mut name = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| self.p.name.clone());
-        let r = ui.add(egui::TextEdit::singleline(&mut name).align(align).background_color(egui::Color32::TRANSPARENT).frame(egui::Frame::NONE).hint_text("Nama proyek"));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Nama proyek"));
+        let hint = self.t(S::ProjectName);
+        let r = ui.add(egui::TextEdit::singleline(&mut name).align(align).background_color(egui::Color32::TRANSPARENT).frame(egui::Frame::NONE).hint_text(hint));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::ProjectName)));
         if r.lost_focus() {
             if name.trim() != self.p.name && !name.trim().is_empty() {
                 self.run(Command::Rename { name });
@@ -1082,7 +1085,7 @@ impl App {
                     ui.label(bold(&j.label));
                     ui.label(e);
                 }
-                if ui.button("Tutup semua").clicked() {
+                if ui.button(self.t(S::CloseAll)).clicked() {
                     self.lib.jobs.lock().unwrap().retain(|j| j.error.lock().unwrap().is_none());
                     ui.close();
                 }
@@ -1096,7 +1099,7 @@ impl App {
                 for j in &run {
                     ui.horizontal(|ui| {
                         ui.add(egui::ProgressBar::new(j.progress()).desired_width(200.0).text(&j.label));
-                        if ui.button("Batal").clicked() {
+                        if ui.button(self.t(S::Cancel)).clicked() {
                             j.cancel.store(true, Relaxed);
                         }
                     });
@@ -1113,18 +1116,18 @@ impl App {
         };
         modal(ctx, "pulihkan").show(ctx, |ui| {
             theme::fit(ui, 420.0);
-            ui.heading("Pulihkan proyek?");
-            ui.label(format!("CanCut terakhir kali berhenti mendadak. Proyek \"{}\" ({} klip) masih tersimpan.", p.name, p.clips().count()));
+            ui.heading(self.t(S::RestoreProject));
+            ui.label(self.tf2(S::RestoreText, p.name.clone(), p.clips().count()));
             ui.add_space(8.0);
             let older = self.store.history(&id).into_iter().next();
             ui.horizontal(|ui| {
                 let c = pal(ui.ctx());
-                if ui.add(egui::Button::new(bold("Pulihkan").color(c.on_accent)).fill(c.accent)).clicked() {
+                if ui.add(egui::Button::new(bold(self.t(S::Restore)).color(c.on_accent)).fill(c.accent)).clicked() {
                     self.crashed.remove(0);
                     self.open(p.clone());
                 }
                 if let Some(o) = older
-                    && ui.button("Buka versi sebelumnya").on_hover_text("Cadangan sebelum perubahan terakhir, dibuka sebagai salinan").clicked()
+                    && ui.button(self.t(S::OpenEarlierVersion)).on_hover_text(self.t(S::EarlierBackupHint)).clicked()
                 {
                     self.crashed.remove(0);
                     match store::load_file(&o) {
@@ -1136,7 +1139,7 @@ impl App {
                         Err(e) => self.fail(format!("{e:#}")),
                     }
                 }
-                if ui.button("Nanti saja").clicked() {
+                if ui.button(self.t(S::Later)).clicked() {
                     self.crashed.remove(0);
                 }
             });

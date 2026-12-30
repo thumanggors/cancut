@@ -603,14 +603,13 @@ fn encode(p: &Project, lib: &Arc<Library>, s: &Settings, e: Engine, wav: &Path, 
     let mut c = tool("ffmpeg")?;
     c.args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-video_size", &format!("{w}x{h}"), "-framerate", &s.fps.to_string()]);
     c.args(["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]);
-    // FFmpeg baru (dipakai di Android) mengatur antreannya sendiri dan menolak opsi ini.
-    let queue = |n: &'static str| if crate::sistem::PONSEL { vec![] } else { vec!["-thread_queue_size", n] };
-    c.args(queue("8")).args(["-i", "pipe:0"]);
+    // FFmpeg 9.1 menolak `-thread_queue_size` untuk input `pipe:0` (rawvideo/f32le).
+    c.args(["-i", "pipe:0"]);
     // Untuk MP4, FFmpeg memanasi chip HP dengan satu gambar lalu mengosongkannya, dan sebagian chip
     // macet sesudah itu. Aliran TS tidak butuh pemanasan; MP4-nya dirakit di `assemble`.
     let ts = (e == Engine::MediaCodec).then(|| part.with_extension("ts"));
     let audio = |c: &mut Command| {
-        c.args(["-f", "f32le", "-ar", "48000", "-ac", "2"]).args(queue("64")).arg("-i").arg(wav);
+        c.args(["-f", "f32le", "-ar", "48000", "-ac", "2"]).arg("-i").arg(wav);
     };
     if ts.is_none() {
         audio(&mut c);
@@ -622,10 +621,8 @@ fn encode(p: &Project, lib: &Arc<Library>, s: &Settings, e: Engine, wav: &Path, 
     }
     c.args(["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]);
     let mp4 = |c: &mut Command| {
-        if crate::sistem::PONSEL {
-            // Penyandi suara bawaan FFmpeg 9.1 berputar tanpa henti pada bunyi yang muncul dari hening.
-            c.args(["-aac_coder", "fast"]);
-        }
+        // Penyandi suara bawaan FFmpeg 9.1 berputar tanpa henti pada bunyi yang muncul dari hening.
+        c.args(["-aac_coder", "fast"]);
         c.args(["-c:a", "aac", "-b:a", &format!("{}k", s.audio_kbps), "-movflags", "+faststart", "-f", if mov(part) { "mov" } else { "mp4" }]).arg(part);
     };
     match &ts {

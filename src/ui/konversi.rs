@@ -77,7 +77,7 @@ impl App {
         let max_size_l = self.t(S::MaxSize);
         let save_to_l = self.t(S::SaveTo);
         let same_folder_l = self.t(S::SameFolder);
-        let shrink_l2 = self.t(S::Shrink);
+        let shrink_l2 = self.t(S::ShrinkAction);
         let change_l = self.t(S::Change);
         let cancel_l = self.t(S::Cancel);
         let lang = self.settings.ui_language.clone();

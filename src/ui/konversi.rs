@@ -1,5 +1,6 @@
 //! Ubah format dan perkecil video tanpa membuka proyek.
 use super::App;
+use super::lang::S;
 use super::theme::{bold, modal, pal};
 use crate::export::{Progress, human};
 use crate::ubah::{Format, Job, convert, target, usable};
@@ -54,10 +55,36 @@ impl App {
         }
         let c = pal(ctx);
         let (mut close, mut pick, mut start) = (false, false, false);
+        let shrink_l = self.t(S::ShrinkVideo);
+        let change_format_l = self.t(S::ChangeFormat);
+        let becomes_l = S::Becomes;
+        let file_of_l = S::FileOf;
+        let cancel_convert_l = self.t(S::CancelConvert);
+        let hide_l = self.t(S::Hide);
+        let still_running_l = self.t(S::StillRunning);
+        let open_l = self.t(S::Open);
+        let open_folder_l = self.t(S::OpenFolder);
+        let share_l = self.t(S::Share);
+        let other_files_l = self.t(S::OtherFiles);
+        let close_l = self.t(S::Close);
+        let shrink_desc_l = self.t(S::ShrinkDesc);
+        let convert_desc_l = self.t(S::ConvertDesc);
+        let no_files_l = self.t(S::NoFilesYet);
+        let format_l = self.t(S::Format);
+        let resolution_l = self.t(S::Resolution);
+        let automatic_l = self.t(S::Automatic);
+        let as_original_l = self.t(S::AsOriginal);
+        let max_size_l = self.t(S::MaxSize);
+        let save_to_l = self.t(S::SaveTo);
+        let same_folder_l = self.t(S::SameFolder);
+        let shrink_l2 = self.t(S::Shrink);
+        let change_l = self.t(S::Change);
+        let cancel_l = self.t(S::Cancel);
+        let lang = self.settings.ui_language.clone();
         let r = modal(ctx, "konversi").show(ctx, |ui| {
             super::theme::fit(ui, 470.0);
             let s = &mut self.konversi;
-            ui.heading(if s.shrink { "Perkecil video" } else { "Ubah format" });
+            ui.heading(if s.shrink { shrink_l } else { change_format_l });
             if let Some(r) = &s.run {
                 let done = r.done.lock().unwrap().clone();
                 egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
@@ -65,7 +92,7 @@ impl App {
                         match d {
                             Ok((f, a, b)) => {
                                 ui.label(RichText::new(format!("{} {}", ic::CHECK_CIRCLE, f.file_name().unwrap_or_default().to_string_lossy())).color(c.ok));
-                                ui.label(RichText::new(format!("{} menjadi {}", human(*a), human(*b))).color(c.dim).small());
+                                ui.label(RichText::new(super::lang::tf2(&lang, becomes_l, human(*a), human(*b))).color(c.dim).small());
                             }
                             Err(e) => {
                                 ui.label(RichText::new(format!("{} {e}", ic::WARNING)).color(c.danger));
@@ -75,13 +102,13 @@ impl App {
                 });
                 if done.len() < r.count {
                     let k = r.progress.fraction();
-                    ui.label(format!("File {} dari {}", done.len() + 1, r.count));
+                    ui.label(super::lang::tf2(&lang, file_of_l, done.len() + 1, r.count));
                     ui.add(egui::ProgressBar::new(k).text(format!("{:.0}%", k * 100.0)));
                     ui.horizontal(|ui| {
-                        if ui.button("Batalkan").clicked() {
+                        if ui.button(cancel_convert_l).clicked() {
                             r.progress.cancel.store(true, Relaxed);
                         }
-                        if ui.button("Sembunyikan").on_hover_text("Tetap berjalan").clicked() {
+                        if ui.button(hide_l).on_hover_text(still_running_l).clicked() {
                             close = true;
                         }
                     });
@@ -90,36 +117,36 @@ impl App {
                     let last = done.iter().rev().find_map(|d| d.as_ref().ok()).map(|d| d.0.clone());
                     ui.horizontal(|ui| {
                         if let Some(f) = last {
-                            if ui.add(egui::Button::new(bold(if crate::sistem::PONSEL { "Buka" } else { "Buka folder" }).color(c.on_accent)).fill(c.accent)).clicked() {
+                            if ui.add(egui::Button::new(bold(if crate::sistem::PONSEL { open_l } else { open_folder_l }).color(c.on_accent)).fill(c.accent)).clicked() {
                                 crate::sistem::reveal(&f.to_string_lossy());
                             }
                             #[cfg(target_os = "android")]
-                            if ui.button("Bagikan").clicked() {
+                            if ui.button(share_l).clicked() {
                                 crate::sistem::share(&f.to_string_lossy(), "");
                             }
                         }
-                        if ui.button("File lain").clicked() {
+                        if ui.button(other_files_l).clicked() {
                             s.run = None;
                             s.files.clear();
                         }
-                        if ui.button("Tutup").clicked() {
+                        if ui.button(close_l).clicked() {
                             close = true;
                         }
                     });
                 }
                 return;
             }
-            ui.label(RichText::new(if s.shrink { "Pilih ukuran paling besar; mutunya disesuaikan supaya pas. File asli tidak diubah." } else { "Video atau suara apa pun menjadi format lain. File asli tidak diubah." }).color(c.dim));
+            ui.label(RichText::new(if s.shrink { shrink_desc_l } else { convert_desc_l }).color(c.dim));
             ui.horizontal(|ui| {
-                pick = ui.button(format!("{} Pilih file…", ic::FOLDER_OPEN)).clicked();
+                pick = ui.button(super::lang::tf1(&lang, S::PickFile, ic::FOLDER_OPEN)).clicked();
                 ui.add(egui::Label::new(match s.files.len() {
-                    0 => "Belum ada file".to_string(),
+                    0 => no_files_l.to_string(),
                     1 => s.files[0].file_name().unwrap_or_default().to_string_lossy().into_owned(),
-                    n => format!("{n} file"),
+                    n => super::lang::tf1(&lang, S::FilesCount, n),
                 }).truncate());
             });
             egui::Grid::new("atur-konversi").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-                ui.label("Format");
+                ui.label(format_l);
                 egui::ComboBox::from_id_salt("format-hasil").width(170.0).selected_text(s.format.label()).show_ui(ui, |ui| {
                     for f in usable().iter().filter(|f| !s.shrink || !matches!(f, Format::Gif | Format::Wav | Format::Flac)) {
                         ui.selectable_value(&mut s.format, *f, f.label());
@@ -127,9 +154,9 @@ impl App {
                 });
                 ui.end_row();
                 if s.format.picture() {
-                    ui.label("Resolusi");
+                    ui.label(resolution_l);
                     ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut s.short, None, if s.shrink { "Otomatis" } else { "Seperti asli" });
+                        ui.selectable_value(&mut s.short, None, if s.shrink { automatic_l } else { as_original_l });
                         for (v, l) in [(1080, "1080p"), (720, "720p"), (480, "480p"), (360, "360p")] {
                             ui.selectable_value(&mut s.short, Some(v), l);
                         }
@@ -137,7 +164,7 @@ impl App {
                     ui.end_row();
                 }
                 if s.shrink {
-                    ui.label("Paling besar");
+                    ui.label(max_size_l);
                     ui.horizontal_wrapped(|ui| {
                         for (v, l) in LIMITS {
                             ui.selectable_value(&mut s.limit, Some(v), l);
@@ -150,17 +177,17 @@ impl App {
                     ui.end_row();
                 }
                 if !crate::sistem::PONSEL {
-                    ui.label("Simpan ke");
+                    ui.label(save_to_l);
                     ui.horizontal(|ui| {
                         let at = s.dir.clone().or_else(|| s.files.first().and_then(|f| f.parent()).map(|p| p.to_path_buf()));
-                        ui.add(egui::Label::new(at.map_or("Folder yang sama".into(), |d| d.display().to_string())).truncate());
+                        ui.add(egui::Label::new(at.map_or(same_folder_l.into(), |d| d.display().to_string())).truncate());
                     });
                     ui.end_row();
                 }
             });
             ui.horizontal(|ui| {
-                start = ui.add_enabled(!s.files.is_empty(), egui::Button::new(bold(if s.shrink { "Perkecil" } else { "Ubah" }).color(c.on_accent)).fill(c.accent).min_size(vec2(120.0, 32.0))).clicked();
-                close |= ui.add(egui::Button::new("Batal").min_size(vec2(70.0, 32.0))).clicked();
+                start = ui.add_enabled(!s.files.is_empty(), egui::Button::new(bold(if s.shrink { shrink_l2 } else { change_l }).color(c.on_accent)).fill(c.accent).min_size(vec2(120.0, 32.0))).clicked();
+                close |= ui.add(egui::Button::new(cancel_l).min_size(vec2(70.0, 32.0))).clicked();
             });
         });
         if pick {

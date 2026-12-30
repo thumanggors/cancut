@@ -974,7 +974,7 @@ impl App {
             ui.add(egui::Image::new((self.logo.id(), vec2(26.0, 26.0))));
             ui.label(bold("CanCut").size(15.0));
             let lang = self.settings.ui_language.clone();
-            ui.menu_button(format!("{} {}", S::ProjectMenu.pick(&lang), ic::CARET_DOWN), |ui| {
+            ui.menu_button(crate::ui::lang::tf1(&lang, S::ProjectMenu, ic::CARET_DOWN), |ui| {
                 let go = |ui: &mut egui::Ui, l: &str, key: &str| {
                     let r = ui.add(egui::Button::new(l).shortcut_text(key)).clicked();
                     if r {

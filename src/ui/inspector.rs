@@ -929,7 +929,7 @@ impl App {
         });
         match &cl.speed {
             Speed::Constant(v) => {
-                self.value(ui, cl.id, self.t(S::Speed), *v as f32, 0.1..=100.0, Unit::Times, |v| ClipPatch { speed: Some(v as f64), ..d() });
+                self.value(ui, cl.id, self.t(S::SpeedSlider), *v as f32, 0.1..=100.0, Unit::Times, |v| ClipPatch { speed: Some(v as f64), ..d() });
                 ui.horizontal_wrapped(|ui| {
                     for v in [0.1, 0.5, 1.0, 1.5, 2.0, 5.0, 10.0, 50.0, 100.0] {
                         if ui.button(format!("{v}x")).clicked() {

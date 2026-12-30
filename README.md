@@ -55,7 +55,7 @@ Installer Windows belum memakai sertifikat penerbit, jadi SmartScreen bisa menam
 ## Yang belum ada
 
 - Versi macOS, Linux, dan iOS.
-- Tampilan dalam bahasa selain Indonesia.
+- Bahasa antarmuka selain Indonesia dan Inggris (pengaturan bahasa ada di Pengaturan).
 - Login Google dan sinkronisasi cloud belum aktif di rilis resmi.
 - Kerja tim dalam satu proyek, pustaka templat online, dan pembuatan gambar atau video dengan AI.
 

@@ -14,7 +14,7 @@
 
 *Cancut* is an Indonesian word for underwear. Look at the logo again.
 
-> **The interface is in Indonesian only for now.** Help with translation is welcome; please open an issue first.
+> **The interface is available in Indonesian and English.** Pick the language in **Settings** — Indonesian is the default.
 
 ## Why it exists
 

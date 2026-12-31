@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=CanCut
+GenericName=Editor Video
+GenericName[en]=Video Editor
+Comment=Editor video desktop gratis dan open source berbahasa Indonesia
+Comment[en]=Free and open source desktop video editor
+Exec=cancut %F
+Icon=cancut
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=video/mp4;video/x-matroska;video/quicktime;video/webm;video/x-msvideo;audio/mpeg;audio/wav;audio/flac;audio/ogg;image/png;image/jpeg;image/webp;
+StartupWMClass=CanCut
+StartupNotify=true

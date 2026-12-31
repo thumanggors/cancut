@@ -1,0 +1,26 @@
+pkgbase = cancut
+	pkgdesc = Editor video desktop gratis dan open source berbahasa Indonesia
+	pkgver = 0.5.0
+	pkgrel = 1
+	url = https://github.com/thumanggors/cancut
+	arch = x86_64
+	license = GPL-3.0-only
+	makedepends = cargo
+	depends = alsa-lib
+	depends = ffmpeg
+	depends = gcc-libs
+	depends = glibc
+	depends = hicolor-icon-theme
+	depends = xdg-utils
+	optdepends = vulkan-icd-loader: akselerasi GPU Vulkan
+	optdepends = wayland: dukungan sesi Wayland
+	optdepends = libxkbcommon: masukan papan ketik di Wayland
+	optdepends = libx11: dukungan sesi X11/XWayland
+	optdepends = ttf-dejavu: huruf antarmuka bawaan
+	optdepends = noto-fonts: alternatif huruf antarmuka
+	optdepends = whisper.cpp: subtitle otomatis dari ucapan
+	options = !lto
+	source = cancut-0.5.0.tar.gz::https://github.com/thumanggors/cancut/archive/refs/tags/v0.5.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = cancut

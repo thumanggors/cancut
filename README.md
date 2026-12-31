@@ -62,6 +62,7 @@ Swap filters while the video plays. The preview and the export are drawn by the 
 |---|---|---|
 | 🪟 Windows | [`.exe` installer](https://github.com/thumanggors/cancut/releases/latest) | 64-bit Windows |
 | 🤖 Android | [`.apk`](https://github.com/thumanggors/cancut/releases/latest) | Android 10 or newer, arm64 |
+| 🐧 Linux | [AppImage & Arch AUR](linux/README.md) | 64-bit Linux, FFmpeg, Vulkan/OpenGL |
 
 1. Install it and open CanCut.
 2. Press **Buat proyek** (on phones: **Video baru**) and add a video.
@@ -81,7 +82,7 @@ Swap filters while the video plays. The preview and the export are drawn by the 
 | 🤖 **AI agent** | Describe the video and let the AI you chose assemble a first cut |
 | 📤 **Export** | 480p to 8K, MP4 or MOV, H.264 or HEVC |
 
-**Not there yet:** official macOS, Linux and iOS builds (proposals for [macOS](https://github.com/thumanggors/cancut/pull/6) and [Linux](https://github.com/thumanggors/cancut/pull/23) are open), other interface languages, Google sign-in and cloud sync in the official release, team editing, and AI image or video generation.
+**Not there yet:** official macOS and iOS builds (proposal for [macOS](https://github.com/thumanggors/cancut/pull/6) is open), other interface languages, Google sign-in and cloud sync in the official release, team editing, and AI image or video generation.
 
 ## 🧵 How it works
 

@@ -182,6 +182,13 @@ fn bound(saved: &str, url: &str) -> Option<String> {
     let (at, key) = saved.split_once(' ')?;
     (origin(url)?.0 == at).then(|| key.to_string())
 }
+fn models_url(provider: Provider, base: &str) -> String {
+    if provider == Gemini {
+        format!("{base}/models")
+    } else {
+        format!("{base}/models?limit=1000")
+    }
+}
 
 impl Client {
     /// Kunci tersimpan untuk penyedia ini; untuk server lokal, hanya bila alamatnya masih sama.
@@ -221,7 +228,8 @@ impl Client {
         if self.provider.is_cli() {
             return Ok(vec![]);
         }
-        let v = send(&format!("{}/models?limit=1000", self.provider.base(&self.local_url)), &self.headers()?, None)?;
+        let url = models_url(self.provider, &self.provider.base(&self.local_url));
+        let v = send(&url, &self.headers()?, None)?;
         let mut m: Vec<String> = v["data"].as_array().into_iter().flatten().filter_map(|m| m["id"].as_str()).map(|s| s.trim_start_matches("models/").to_string()).collect();
         m.sort();
         Ok(m)
@@ -433,6 +441,21 @@ pub fn thousands(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn daftar_model_google_tidak_memakai_parameter_limit() {
+        assert_eq!(
+            models_url(
+                Gemini,
+                "https://generativelanguage.googleapis.com/v1beta/openai"
+            ),
+            "https://generativelanguage.googleapis.com/v1beta/openai/models"
+        );
+        assert_eq!(
+            models_url(OpenAi, "https://api.openai.com/v1"),
+            "https://api.openai.com/v1/models?limit=1000"
+        );
+    }
+
     #[test]
     fn kunci_terikat_ke_servernya() {
         assert_eq!(origin("http://LOCALHOST:11434/v1"), Some(("http://localhost:11434".into(), true)));

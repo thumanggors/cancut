@@ -15,7 +15,7 @@ name = "cancut"
 path = "src/main.rs"
 
 [dependencies]
-eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "system_fonts"] }
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "system_fonts", "x11", "wayland", "clipboard", "links"] }
 egui-phosphor = { version = "0.15", features = ["fill"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -39,6 +39,10 @@ rustfft = "6"
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit"] }
 rfd = "0.18"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_Security", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Media_SpeechSynthesis", "Media_Core", "Storage_Streams", "Foundation", "Foundation_Collections"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = "0.18"
+libc = "0.2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["android-native-activity"] }

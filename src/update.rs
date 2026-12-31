@@ -225,7 +225,10 @@ mod tests {
         assert_eq!(place("https://github.com/a/b/").unwrap(), web("https://github.com/a/b/releases/latest/download"));
         assert_eq!(place("https://x.id/unduh/pembaruan.json").unwrap(), web("https://x.id/unduh"));
         assert_eq!(place("https://x.id/unduh").unwrap(), web("https://x.id/unduh"));
+        #[cfg(windows)]
         assert_eq!(place("D:\\rilis\\pembaruan.json").unwrap(), Place::Folder("D:\\rilis".into()));
+        #[cfg(not(windows))]
+        assert_eq!(place("/rilis/pembaruan.json").unwrap(), Place::Folder("/rilis".into()));
         assert!(place("http://x.id").is_err() && place("").is_err() && place("rilis").is_err() && place("http://localhost.x.id").is_err());
         assert!(place("http://127.0.0.1:90/a").is_ok());
         assert!(newer("0.10.0", "0.9.9").unwrap() && !newer("0.2.0", "0.2.0").unwrap() && newer("1.x.0", "0.1.0").is_err() && newer("1.0", "0.1.0").is_err());

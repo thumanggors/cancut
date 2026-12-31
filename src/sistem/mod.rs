@@ -7,6 +7,10 @@ pub use self::windows::*;
 mod android;
 #[cfg(target_os = "android")]
 pub use self::android::*;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use self::linux::*;
 
 /// Benar di HP: file dipilih dan disimpan lewat aplikasi, bukan lewat jendela folder.
 pub const PONSEL: bool = cfg!(target_os = "android");

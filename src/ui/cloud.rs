@@ -1,5 +1,6 @@
 //! Akun Google dan rak "Cloud" di beranda. CanCut di HP dan komputer tidak saling terhubung;
 //! yang mempertemukan proyeknya hanya akun yang sama.
+use super::lang::S;
 use super::theme::{bold, fit, modal, pal, wide};
 use super::home::{Card, ago, card};
 use super::{App, Msg, Want, clock};
@@ -207,14 +208,14 @@ impl App {
     }
     pub(crate) fn account_settings(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(bold("Akun"));
+        ui.label(bold(self.t(S::Account)));
         ui.horizontal(|ui| {
             let who = self.awan.account.profile();
-            if ui.button(if who.is_some() { "Kelola" } else { "Masuk dengan Google" }).clicked() {
+            if ui.button(if who.is_some() { self.t(S::Manage) } else { self.t(S::SignInGoogle) }).clicked() {
                 self.awan.open = true;
                 self.show_settings = false;
             }
-            let t = who.map_or("Belum masuk".into(), |p| p.email);
+            let t = who.map_or(self.t(S::NotSignedIn).into(), |p| p.email);
             ui.add(egui::Label::new(RichText::new(t).color(c.dim)).truncate());
         });
     }
@@ -235,23 +236,23 @@ impl App {
                 ui.label(RichText::new(&p.email).color(c.dim));
                 if let Some(s) = self.awan.space {
                     ui.label(match s.limit {
-                        Some(l) => format!("Google Drive terpakai {} dari {}", human(s.used), human(l)),
-                        None => format!("Google Drive terpakai {}", human(s.used)),
+                        Some(l) => self.tf2(S::DriveUsedOf, human(s.used), human(l)),
+                        None => self.tf1(S::DriveUsed, human(s.used)),
                     });
                 }
                 ui.add_space(8.0);
                 return ui
                     .horizontal(|ui| {
-                        let close = ui.button("Tutup").clicked();
-                        if ui.button(RichText::new("Keluar dari akun").color(c.danger)).on_hover_text("Hanya di perangkat ini").clicked() {
+                        let close = ui.button(self.t(S::Close)).clicked();
+                        if ui.button(RichText::new(self.t(S::SignOut)).color(c.danger)).on_hover_text(self.t(S::OnlyThisDevice)).clicked() {
                             self.logout();
                         }
                         close
                     })
                     .inner;
             }
-            ui.heading("Masuk ke CanCut");
-            ui.label(RichText::new("Pakai akun Google yang sama di HP dan komputer untuk membuka proyek dari cloud. Mengedit tetap bisa tanpa masuk.").color(c.dim));
+            ui.heading(self.t(S::SignInToCanCut));
+            ui.label(RichText::new(self.t(S::SignInNote)).color(c.dim));
             ui.add_space(6.0);
             if !self.awan.account.ready() {
                 self.setup(ui);
@@ -260,14 +261,14 @@ impl App {
             } else if self.awan.login.is_some() {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(if self.awan.account.by_code { "Meminta kode…" } else { "Selesaikan login di browser. CanCut menunggu di sini." });
+                    ui.label(if self.awan.account.by_code { self.t(S::RequestingCode) } else { self.t(S::FinishLoginBrowser) });
                 });
             } else {
-                if wide(ui, true, "Lanjutkan dengan Google") {
+                if wide(ui, true, self.t(S::ContinueWithGoogle)) {
                     self.login();
                 }
-                ui.label(RichText::new("CanCut hanya bisa melihat nama, email, dan foldernya sendiri di Google Drive Anda.").color(c.dim).small());
-                if self.awan.account.own_client() && ui.button("Ganti file JSON…").clicked() {
+                ui.label(RichText::new(self.t(S::DriveScopeNote)).color(c.dim).small());
+                if self.awan.account.own_client() && ui.button(self.t(S::ReplaceJson)).clicked() {
                     self.ask(Want::Client);
                 }
             }
@@ -275,7 +276,7 @@ impl App {
                 ui.label(RichText::new(&self.awan.error).color(c.danger));
             }
             ui.add_space(8.0);
-            ui.button(if self.awan.login.is_some() { "Batal" } else { "Tutup" }).clicked()
+            ui.button(if self.awan.login.is_some() { self.t(S::Cancel) } else { self.t(S::Close) }).clicked()
         });
         if r.inner || r.should_close() {
             // Menutup dialog membatalkan login yang sedang ditunggu.
@@ -295,39 +296,39 @@ impl App {
     fn code_steps(&mut self, ui: &mut egui::Ui, k: &Code) {
         let c = pal(ui.ctx());
         let site = k.url.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.");
-        ui.label(format!("Buka {site} dan masukkan kode ini:"));
+        ui.label(self.tf1(S::OpenSiteCode, site));
         egui::Frame::new().fill(c.raised).corner_radius(8).inner_margin(12).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.vertical_centered(|ui| ui.add(egui::Label::new(bold(&k.code).size(24.0)).selectable(true)));
         });
-        if wide(ui, true, "Salin kode dan buka Google") {
+        if wide(ui, true, self.t(S::CopyCodeOpenGoogle)) {
             ui.ctx().copy_text(k.code.clone());
             self.browse(&k.url);
         }
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new("Setelah diizinkan, kembali ke CanCut.").color(c.dim));
+            ui.label(RichText::new(self.t(S::ReturnToCanCut)).color(c.dim));
         });
     }
     /// Pengenal Google belum ada: langkah untuk pemilik CanCut.
     fn setup(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(bold("Login Google belum diaktifkan"));
-        ui.label(RichText::new("Pemilik CanCut mendaftarkannya sekali di Google Cloud:").color(c.dim));
+        ui.label(bold(self.t(S::GoogleLoginNotEnabled)));
+        ui.label(RichText::new(self.t(S::OwnerRegisterNote)).color(c.dim));
         for t in [
-            "1. Buat proyek, lalu aktifkan Google Drive API.".to_string(),
-            "2. Di Google Auth Platform isi nama aplikasi, lalu tekan Publish app.".into(),
-            format!("3. Di Clients buat client berjenis {}, lalu unduh file JSON-nya.", Client::kind()),
-            "4. Pilih file JSON itu di sini.".into(),
+            self.t(S::StepCreateProject).to_string(),
+            self.t(S::StepAuthPlatform).into(),
+            self.tf1(S::StepMakeClient, Client::kind()),
+            self.t(S::StepPickJson).into(),
         ] {
             ui.label(t);
         }
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            if ui.button(format!("{} Buka Google Cloud", ic::ARROW_SQUARE_OUT)).clicked() {
+            if ui.button(format!("{} {}", ic::ARROW_SQUARE_OUT, self.t(S::OpenGoogleCloud))).clicked() {
                 self.browse("https://console.cloud.google.com/auth/clients");
             }
-            if ui.add(egui::Button::new(bold("Pilih file JSON…").color(c.on_accent)).fill(c.accent)).clicked() {
+            if ui.add(egui::Button::new(bold(self.t(S::PickJsonFile)).color(c.on_accent)).fill(c.accent)).clicked() {
                 self.ask(Want::Client);
             }
         });
@@ -371,7 +372,7 @@ impl App {
     /// Jalankan satu pekerjaan cloud di latar.
     fn cloud_job(&mut self, project: &str, label: String, f: impl FnOnce(&Cloud, &dyn Fn() -> bool, &dyn Fn(f32)) -> Msg + Send + 'static) {
         if self.awan.busy() {
-            return self.fail("Tunggu pekerjaan cloud yang sedang berjalan selesai dulu.");
+            return self.fail(self.t(S::WaitCloudJobs));
         }
         let job = self.lib.track_job(label);
         self.awan.job = Some((project.into(), job.clone()));
@@ -402,11 +403,11 @@ impl App {
         let stopped = self.awan.job.take().is_some_and(|j| j.1.cancelled());
         match r {
             Ok(Sent::Done) => {
-                self.say("Proyek tersimpan di cloud");
+                self.say(self.t(S::ProjectSavedCloud));
                 self.cloud_list();
             }
             Ok(Sent::Conflict) => self.awan.ask = Some(Ask::Overwrite(id)),
-            Err(_) if stopped => self.say("Unggahan dibatalkan"),
+            Err(_) if stopped => self.say(self.t(S::UploadCancelled)),
             Err(e) => self.fail(e),
         }
         self.next_upload();
@@ -445,7 +446,7 @@ impl App {
                     Err(e) => self.fail(format!("{e:#}")),
                 }
             }
-            Err(_) if stopped => self.say("Unduhan dibatalkan"),
+            Err(_) if stopped => self.say(self.t(S::DownloadCancelled)),
             Err(e) => self.fail(e),
         }
         self.next_upload();
@@ -453,7 +454,7 @@ impl App {
     pub(crate) fn removed(&mut self, r: Result<(), String>) {
         self.awan.job = None;
         match r {
-            Ok(()) => self.say("Proyek dihapus dari cloud"),
+            Ok(()) => self.say(self.t(S::ProjectRemovedCloud)),
             Err(e) => self.fail(e),
         }
         self.cloud_list();
@@ -472,16 +473,16 @@ impl App {
             return;
         }
         let there = self.awan.holds(id);
-        let (icon, tip) = if there { (ic::CLOUD_CHECK, "Ada di cloud. Tekan untuk mengunggah versi terbaru.") } else { (ic::CLOUD_ARROW_UP, "Unggah ke cloud") };
+        let (icon, tip) = if there { (ic::CLOUD_CHECK, self.t(S::InCloudTip)) } else { (ic::CLOUD_ARROW_UP, self.t(S::UploadToCloud)) };
         let r = ui.add_enabled(!self.awan.busy(), egui::Button::new(icon));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Unggah ke cloud"));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.t(S::UploadToCloud)));
         if r.on_hover_text(tip).clicked() {
             self.upload(id, false);
         }
     }
     fn progress(&self, ui: &mut egui::Ui, id: &str) -> bool {
         let Some((_, j)) = self.awan.job.as_ref().filter(|j| j.0 == id) else { return false };
-        if ui.add_enabled(!j.cancelled(), egui::Button::new(if j.cancelled() { "Membatalkan…" } else { "Batal" })).clicked() {
+        if ui.add_enabled(!j.cancelled(), egui::Button::new(if j.cancelled() { self.t(S::Cancelling) } else { self.t(S::Cancel) })).clicked() {
             j.cancel.store(true, Relaxed);
         }
         ui.add(egui::ProgressBar::new(j.progress()).desired_width(if self.small { 70.0 } else { 140.0 }).show_percentage());
@@ -498,10 +499,10 @@ impl App {
             });
         };
         if self.awan.account.profile().is_none() {
-            empty(ui, "Proyek di semua perangkat", "Masuk dengan akun Google untuk menyimpan proyek di cloud.");
+            empty(ui, self.t(S::AllDevicesProjects), self.t(S::SignInSaveCloud));
             ui.add_space(8.0);
             ui.vertical_centered(|ui| {
-                if ui.add(egui::Button::new(bold("Masuk").color(c.on_accent)).fill(c.accent).min_size(vec2(150.0, 36.0))).clicked() {
+                if ui.add(egui::Button::new(bold(self.t(S::SignIn)).color(c.on_accent)).fill(c.accent).min_size(vec2(150.0, 36.0))).clicked() {
                     self.awan.open = true;
                 }
                 if !self.awan.error.is_empty() {
@@ -514,42 +515,44 @@ impl App {
             self.cloud_list();
         }
         ui.horizontal(|ui| {
-            if ui.add_enabled(!self.awan.loading, egui::Button::new(format!("{} Muat ulang", ic::ARROW_CLOCKWISE))).clicked() {
+            if ui.add_enabled(!self.awan.loading, egui::Button::new(format!("{} {}", ic::ARROW_CLOCKWISE, self.t(S::Reload)))).clicked() {
                 self.cloud_list();
             }
             if self.awan.loading {
                 ui.spinner();
             }
             if let Some(Space { used, limit: Some(l) }) = self.awan.space {
-                ui.label(RichText::new(format!("{} dari {}", human(used), human(l))).color(c.dim).small()).on_hover_text("Seluruh isi Google Drive Anda");
+                ui.label(RichText::new(self.tf2(S::UsedOf, human(used), human(l))).color(c.dim).small()).on_hover_text(self.t(S::WholeDrive));
             }
         });
         if !self.awan.trouble.is_empty() {
             ui.label(RichText::new(&self.awan.trouble).color(c.danger));
         }
-        if ui.checkbox(&mut self.settings.auto_cloud, "Unggah otomatis setiap proyek ditutup").on_hover_text("Proyek dan medianya dikirim ke Google Drive Anda").changed() {
+        let auto_upload = self.t(S::AutoUploadOnClose);
+        let auto_upload_hover = self.t(S::AutoUploadHover);
+        if ui.checkbox(&mut self.settings.auto_cloud, auto_upload).on_hover_text(auto_upload_hover).changed() {
             self.save_settings();
         }
         let Some(items) = self.awan.items.clone() else { return };
-        if items.is_empty() {
-            return empty(ui, "Cloud masih kosong", &format!("Tekan {} di sebuah proyek untuk mengunggahnya.", ic::CLOUD_ARROW_UP));
+            if items.is_empty() {
+            return empty(ui, self.t(S::CloudEmpty), &self.tf1(S::CloudEmptyTip, ic::CLOUD_ARROW_UP));
         }
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             super::home::grid(ui, self.small, &items, |ui, w, i| {
-                let from = if i.brief.device.is_empty() { "perangkat lain" } else { &i.brief.device };
+                let from = if i.brief.device.is_empty() { self.t(S::OtherDevice) } else { &i.brief.device };
                 let cover = self.awan.cloud.cover_path(i).and_then(|p| self.cover(ui.ctx(), p));
-                let k = Card { name: &i.brief.name, about: format!("{} · {from} · {}", human(i.brief.bytes), ago(i.modified)), badge: clock(ticks(i.brief.seconds)), cover };
+                let k = Card { name: &i.brief.name, about: self.tf3(S::CloudAbout, human(i.brief.bytes), from, ago(i.modified)), badge: clock(ticks(i.brief.seconds)), cover };
                 card(ui, self.small, w, k, |ui| {
                     if self.progress(ui, &i.project) {
                         return;
                     }
                     let idle = !self.awan.busy();
                     let r = ui.add_enabled(idle, egui::Button::new(ic::TRASH));
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, idle, "Hapus dari cloud"));
-                    if r.on_hover_text("Hapus dari cloud").clicked() {
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, idle, self.t(S::DeleteFromCloud)));
+                    if r.on_hover_text(self.t(S::DeleteFromCloud)).clicked() {
                         self.awan.ask = Some(Ask::Delete(i.clone()));
                     }
-                    if ui.add_enabled(idle, egui::Button::new(if self.small { ic::CLOUD_ARROW_DOWN } else { "Unduh" })).clicked() {
+                    if ui.add_enabled(idle, egui::Button::new(if self.small { ic::CLOUD_ARROW_DOWN } else { self.t(S::Download) })).clicked() {
                         self.fetch(i);
                     }
                 });
@@ -560,8 +563,8 @@ impl App {
         // Pertanyaan dari unggah otomatis menunggu sampai pengguna kembali ke beranda.
         let Some(a) = self.awan.ask.as_ref().filter(|_| !self.in_project) else { return };
         let (title, text, go) = match a {
-            Ask::Overwrite(_) => ("Timpa versi di cloud?", "Proyek ini di cloud sudah diubah dari perangkat lain. Untuk melihat versi itu dulu, batalkan lalu unduh; yang di sini tidak tertimpa.".to_string(), "Timpa"),
-            Ask::Delete(i) => ("Hapus dari cloud?", format!("\"{}\" dan medianya dihapus permanen dari Google Drive Anda. Proyek yang sudah ada di perangkat tetap ada.", i.brief.name), "Hapus"),
+            Ask::Overwrite(_) => (self.t(S::OverwriteCloudTitle), self.t(S::OverwriteCloudText).to_string(), self.t(S::Overwrite)),
+            Ask::Delete(i) => (self.t(S::DeleteFromCloudTitle), self.tf1(S::DeleteFromCloudText, i.brief.name.clone()), self.t(S::Delete)),
         };
         let r = modal(ctx, "tanya-cloud").show(ctx, |ui| {
             fit(ui, 380.0);
@@ -570,14 +573,14 @@ impl App {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let yes = ui.button(RichText::new(go).color(pal(ui.ctx()).danger)).clicked();
-                (yes, ui.button("Batal").clicked())
+                (yes, ui.button(self.t(S::Cancel)).clicked())
             })
             .inner
         });
         if r.inner.0 {
             match self.awan.ask.take() {
                 Some(Ask::Overwrite(id)) => self.upload(&id, true),
-                Some(Ask::Delete(i)) => self.cloud_job(&i.project.clone(), format!("Menghapus {} dari cloud", i.brief.name), move |a, _, _| Msg::Removed(plain(a.remove(&i)))),
+                Some(Ask::Delete(i)) => self.cloud_job(&i.project.clone(), self.tf1(S::RemovingFromCloud, i.brief.name.clone()), move |a, _, _| Msg::Removed(plain(a.remove(&i)))),
                 None => {}
             }
         } else if r.inner.1 || r.should_close() {

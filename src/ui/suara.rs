@@ -1,4 +1,5 @@
 //! Pustaka musik dan efek suara, pencarian daring, pemeriksaan hak cipta, dan teleprompter.
+use super::lang::S;
 use super::theme::{bold, icon_btn, pal, wide};
 use super::{App, Msg, clock};
 use crate::audio::{Mix, Mixer, Player};
@@ -160,14 +161,15 @@ impl App {
         });
     }
     fn search_box(&mut self, ui: &mut egui::Ui) -> String {
-        let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(format!("{} Cari", ic::MAGNIFYING_GLASS)).desired_width(ui.available_width() - 8.0));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Cari"));
+        let hint = format!("{} {}", ic::MAGNIFYING_GLASS, self.t(S::SearchHint));
+        let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(hint).desired_width(ui.available_width() - 8.0));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::SearchA11y)));
         self.search.trim().to_lowercase()
     }
 
     pub(super) fn music_library(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Musik buatan CanCut sendiri: bebas dipakai di video apa pun, tanpa menyebut pembuat.").color(c.dim).small());
+        ui.label(RichText::new(self.t(S::MusicDesc)).color(c.dim).small());
         let q = self.search_box(ui);
         if q.is_empty() {
             Self::chips(ui, &Mood::ALL.map(Mood::label), &mut self.sounds.mood);
@@ -175,7 +177,7 @@ impl App {
         let mood = Mood::ALL[self.sounds.mood];
         egui::ScrollArea::vertical().id_salt(("musik", self.sounds.mood)).auto_shrink(false).show(ui, |ui| {
             for s in Song::all().into_iter().filter(|s| if q.is_empty() { s.mood == mood } else { format!("{} {}", s.name(), s.mood.label()).to_lowercase().contains(&q) }) {
-                self.sound_row(ui, &s.id(), s.name(), &format!("{} · {:.0} BPM · {}", s.mood.label(), s.bpm(), clock(ticks(s.seconds() as f64))), "Musik buatan CanCut", || song(s));
+                self.sound_row(ui, &s.id(), s.name(), &format!("{} · {:.0} BPM · {}", s.mood.label(), s.bpm(), clock(ticks(s.seconds() as f64))), self.t(S::CanCutMusic), || song(s));
             }
         });
     }
@@ -187,7 +189,7 @@ impl App {
         let g = self.sounds.group;
         egui::ScrollArea::vertical().id_salt(("efek-suara", g)).auto_shrink(false).show(ui, |ui| {
             for (i, x) in SFX.iter().enumerate().filter(|(_, x)| if q.is_empty() { x.group == g } else { format!("{} {}", x.name, SFX_GROUPS[x.group]).to_lowercase().contains(&q) }) {
-                self.sound_row(ui, &format!("efek{i}"), x.name, &format!("{} · {:.1} dtk", SFX_GROUPS[x.group], x.seconds()), "Efek suara buatan CanCut", || effect(i));
+                self.sound_row(ui, &format!("efek{i}"), x.name, &format!("{} · {:.1} dtk", SFX_GROUPS[x.group], x.seconds()), self.t(S::CanCutSfx), || effect(i));
             }
         });
     }
@@ -197,7 +199,7 @@ impl App {
     fn search_online(&mut self, page: u32) {
         let (q, music) = (self.sounds.query.clone(), !self.sounds.effects);
         (self.sounds.busy, self.sounds.page) = (true, page);
-        self.background("Mencari suara".into(), move |_, _| crate::pustaka::search(&q, music, page), Msg::Hits);
+        self.background(self.t(S::SearchOnlineBg).into(), move |_, _| crate::pustaka::search(&q, music, page), Msg::Hits);
     }
     pub(crate) fn hits(&mut self, r: Result<(Vec<Hit>, u64), String>) {
         let s = &mut self.sounds;
@@ -215,18 +217,21 @@ impl App {
     }
     pub(super) fn sound_online(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Ratusan ribu suara berlisensi bebas dari Openverse. Hanya kata yang dicari yang dikirim.").color(c.dim).small());
+        ui.label(RichText::new(self.t(S::OnlineDesc)).color(c.dim).small());
+        let song_l = self.t(S::Song);
+        let effect_l = self.t(S::Effect);
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.sounds.effects, false, "Lagu");
-            ui.selectable_value(&mut self.sounds.effects, true, "Efek");
+            ui.selectable_value(&mut self.sounds.effects, false, song_l);
+            ui.selectable_value(&mut self.sounds.effects, true, effect_l);
         });
         let mut go = false;
         ui.horizontal(|ui| {
             let w = ui.available_width() - 66.0;
-            let r = ui.add(egui::TextEdit::singleline(&mut self.sounds.query).hint_text("Misalnya: happy guitar").desired_width(w));
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Cari suara daring"));
+            let hint = self.t(S::SearchHintExample);
+            let r = ui.add(egui::TextEdit::singleline(&mut self.sounds.query).hint_text(hint).desired_width(w));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::SearchOnlineA11y)));
             go = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            go |= ui.add_enabled(!self.sounds.busy, egui::Button::new("Cari")).clicked();
+            go |= ui.add_enabled(!self.sounds.busy, egui::Button::new(self.t(S::Search))).clicked();
         });
         if go && !self.sounds.busy && !self.sounds.query.trim().is_empty() {
             self.search_online(1);
@@ -234,14 +239,14 @@ impl App {
         if self.sounds.busy {
             ui.spinner();
         } else if self.sounds.asked && self.sounds.hits.is_empty() {
-            ui.label(RichText::new("Tidak ketemu. Coba kata lain dalam bahasa Inggris.").color(c.dim));
+            ui.label(RichText::new(self.t(S::NotFoundEnglish)).color(c.dim));
         }
         let hits = self.sounds.hits.clone();
         egui::ScrollArea::vertical().id_salt("daring").auto_shrink(false).show(ui, |ui| {
             for h in &hits {
                 self.sound_row(ui, &h.url, &h.title, &format!("{} · {} · {}", h.creator, h.license, clock(ticks(h.seconds as f64))), &h.credit, || online(h.clone()));
             }
-            if !hits.is_empty() && (hits.len() as u64) < self.sounds.total && !self.sounds.busy && ui.button("Tampilkan lagi").clicked() {
+            if !hits.is_empty() && (hits.len() as u64) < self.sounds.total && !self.sounds.busy && ui.button(self.t(S::ShowMore)).clicked() {
                 self.search_online(self.sounds.page + 1);
             }
         });
@@ -258,25 +263,25 @@ impl App {
     }
     pub(super) fn copyright(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Memeriksa lisensi dan keterangan di dalam tiap file suara proyek ini, di perangkat ini.").color(c.dim));
-        if wide(ui, !self.sounds.checking, if self.sounds.checking { "Memeriksa…" } else { "Periksa hak cipta" }) {
+        ui.label(RichText::new(self.t(S::CheckLicenseDesc)).color(c.dim));
+        if wide(ui, !self.sounds.checking, if self.sounds.checking { self.t(S::Checking) } else { self.t(S::CheckCopyright) }) {
             let used: std::collections::BTreeSet<u64> = self.p.all_clips().iter().filter(|c| !c.muted).filter_map(|c| c.media_id()).collect();
             let v: Vec<Media> = self.p.media.iter().filter(|m| m.has_audio && used.contains(&m.id)).cloned().collect();
             let dir = self.made_dir();
             self.sounds.checking = true;
-            self.background("Memeriksa hak cipta".into(), move |_, _| Ok(v.iter().map(|m| crate::pustaka::rights(m, &[&dir])).zip(&v).map(|((r, s), m)| (m.name.clone(), r, s)).collect()), Msg::Rights);
+            self.background(self.t(S::CheckCopyrightBg).into(), move |_, _| Ok(v.iter().map(|m| crate::pustaka::rights(m, &[&dir])).zip(&v).map(|((r, s), m)| (m.name.clone(), r, s)).collect()), Msg::Rights);
         }
         let Some(v) = self.sounds.rights.clone() else { return };
         if v.is_empty() {
-            ui.label("Tidak ada suara di timeline.");
+            ui.label(self.t(S::NoAudioTimeline));
         }
         egui::ScrollArea::vertical().id_salt("hak").auto_shrink([false, true]).show(ui, |ui| {
             for (n, r, s) in &v {
                 let (icon, col, l) = match r {
-                    Rights::Own => (ic::CHECK_CIRCLE, c.ok, "Aman dipakai"),
-                    Rights::Credit => (ic::INFO, c.accent, "Boleh dipakai, sebutkan pembuatnya"),
-                    Rights::Unknown => (ic::QUESTION, c.dim, "Belum diketahui"),
-                    Rights::Risk => (ic::WARNING, c.danger, "Kemungkinan lagu berhak cipta"),
+                    Rights::Own => (ic::CHECK_CIRCLE, c.ok, self.t(S::SafeUse)),
+                    Rights::Credit => (ic::INFO, c.accent, self.t(S::CreditUse)),
+                    Rights::Unknown => (ic::QUESTION, c.dim, self.t(S::UnknownUse)),
+                    Rights::Risk => (ic::WARNING, c.danger, self.t(S::RiskUse)),
                 };
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icon).color(col).size(17.0));
@@ -289,11 +294,11 @@ impl App {
                 });
             }
             let credit: Vec<&str> = v.iter().filter(|x| x.1 == Rights::Credit).map(|x| x.2.as_str()).collect();
-            if !credit.is_empty() && ui.button(format!("{} Salin daftar kredit", ic::COPY)).on_hover_text("Tempel di keterangan video saat mengunggah").clicked() {
+            if !credit.is_empty() && ui.button(self.tf1(S::CopyCreditList, ic::COPY)).on_hover_text(self.t(S::PasteInCaption)).clicked() {
                 ui.ctx().copy_text(credit.join("\n"));
-                self.say("Daftar kredit disalin");
+                self.say(self.t(S::CreditCopied));
             }
-            ui.label(RichText::new("Ini bukan pemindai lagu milik TikTok atau YouTube. Kedua situs itu tetap memeriksa sendiri saat video diunggah.").color(c.dim).small());
+            ui.label(RichText::new(self.t(S::NotScannerNote)).color(c.dim).small());
         });
     }
 
@@ -301,33 +306,36 @@ impl App {
 
     pub(super) fn record_tab(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Suara mikrofon disimpan di perangkat ini dan masuk ke timeline di garis putar. Video ikut berputar saat merekam; pakai earphone supaya suaranya tidak ikut terekam.").color(c.dim));
+        ui.label(RichText::new(self.t(S::RecordDesc)).color(c.dim));
         let now = self.recorder.as_ref().map(|r| (r.1.seconds(), r.1.level()));
         if let Some((s, l)) = now {
             ui.label(bold(format!("{} {:.1} dtk", ic::RECORD, s)).color(c.danger).size(16.0));
             ui.add(egui::ProgressBar::new(l.min(1.0)).desired_height(6.0));
             ui.ctx().request_repaint();
         }
-        if wide(ui, true, if now.is_some() { "Berhenti dan simpan" } else { "Mulai merekam" }) {
+        if wide(ui, true, if now.is_some() { self.t(S::StopAndSave) } else { self.t(S::StartRecording) }) {
             self.prompter.trial = None;
             self.toggle_record();
         }
         ui.separator();
-        ui.label(bold("Teleprompter"));
-        let r = ui.add(egui::TextEdit::multiline(&mut self.prompter.text).desired_rows(5).desired_width(f32::INFINITY).hint_text("Tempel naskah di sini. Saat merekam, naskahnya bergulir di atas pratinjau."));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Naskah"));
+        ui.label(bold(self.t(S::Teleprompter)));
+        let hint = self.t(S::TeleprompterHint);
+        let r = ui.add(egui::TextEdit::multiline(&mut self.prompter.text).desired_rows(5).desired_width(f32::INFINITY).hint_text(hint));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::TeleprompterA11y)));
         ui.horizontal(|ui| {
-            ui.label("Laju baca");
+            ui.label(self.t(S::ReadingSpeed));
             ui.spacing_mut().slider_width = (ui.available_width() - 110.0).max(50.0);
-            ui.add(egui::Slider::new(&mut self.prompter.speed, 60.0..=260.0).fixed_decimals(0).suffix(" kata/mnt"));
+            let wpm = self.t(S::WordsPerMinuteSuffix);
+            ui.add(egui::Slider::new(&mut self.prompter.speed, 60.0..=260.0).fixed_decimals(0).suffix(wpm));
         });
         ui.horizontal(|ui| {
-            ui.label("Besar huruf");
+            ui.label(self.t(S::LetterSize));
             ui.spacing_mut().slider_width = (ui.available_width() - 60.0).max(50.0);
             ui.add(egui::Slider::new(&mut self.prompter.size, 14.0..=48.0).fixed_decimals(0));
         });
         let on = self.prompter.trial.is_some();
-        if ui.add_enabled(!self.prompter.text.trim().is_empty() && now.is_none(), egui::Button::new(if on { "Berhenti mencoba" } else { "Coba gulirannya" })).clicked() {
+        let trial_l = if on { self.t(S::StopTrial) } else { self.t(S::TryScroll) };
+        if ui.add_enabled(!self.prompter.text.trim().is_empty() && now.is_none(), egui::Button::new(trial_l)).clicked() {
             self.prompter.trial = (!on).then(|| ui.input(|i| i.time));
         }
     }

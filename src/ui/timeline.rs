@@ -1,5 +1,6 @@
 //! Timeline multi-track: geser, trim, potong, snap, gelombang suara, dan gambar kecil.
 use super::App;
+use super::lang::S;
 use super::theme::{Palette, pal};
 use super::cards::{Card, clip_name};
 use crate::commands::{ClipPatch, Command, Edge};
@@ -96,34 +97,35 @@ impl App {
             let e = self.editor.lock().unwrap();
             (e.undo_label().map(String::from), e.redo_label().map(String::from))
         };
+        let lang = self.settings.ui_language.clone();
         let btn = |ui: &mut egui::Ui, on: bool, icon: &str, name: &str, tip: &str| super::theme::icon_btn(ui, on, icon, name, tip);
         ui.spacing_mut().item_spacing.x = 3.0;
-        if btn(ui, u.is_some(), ic::ARROW_U_UP_LEFT, "Urungkan", &format!("{}, Ctrl+Z", u.as_deref().unwrap_or("tidak ada"))) {
+        if btn(ui, u.is_some(), ic::ARROW_U_UP_LEFT, S::Undo.pick(&lang), &format!("{}, Ctrl+Z", u.as_deref().unwrap_or(S::NoUndo.pick(&lang)))) {
             self.undo();
         }
-        if btn(ui, r.is_some(), ic::ARROW_U_UP_RIGHT, "Ulangi", &format!("{}, Ctrl+Y", r.as_deref().unwrap_or("tidak ada"))) {
+        if btn(ui, r.is_some(), ic::ARROW_U_UP_RIGHT, S::Redo.pick(&lang), &format!("{}, Ctrl+Y", r.as_deref().unwrap_or(S::NoRedo.pick(&lang)))) {
             self.redo();
         }
         ui.separator();
         let any = self.p.clips().next().is_some();
         let sel = !self.selection.is_empty();
-        if btn(ui, any, ic::SCISSORS, "Potong", "S") {
+        if btn(ui, any, ic::SCISSORS, S::Cut.pick(&lang), "S") {
             self.split();
         }
-        if btn(ui, any, ic::ARROW_LINE_RIGHT, "Buang bagian kiri", "Q") {
+        if btn(ui, any, ic::ARROW_LINE_RIGHT, S::TrimLeft.pick(&lang), "Q") {
             self.trim_to_playhead(Edge::Start);
         }
-        if btn(ui, any, ic::ARROW_LINE_LEFT, "Buang bagian kanan", "W") {
+        if btn(ui, any, ic::ARROW_LINE_LEFT, S::TrimRight.pick(&lang), "W") {
             self.trim_to_playhead(Edge::End);
         }
-        if btn(ui, sel, ic::TRASH, "Hapus", "Delete") {
+        if btn(ui, sel, ic::TRASH, S::Delete.pick(&lang), "Delete") {
             self.delete(false);
         }
-        if btn(ui, sel, ic::ARROWS_IN_LINE_HORIZONTAL, "Hapus dan rapatkan", "Shift+Delete") {
+        if btn(ui, sel, ic::ARROWS_IN_LINE_HORIZONTAL, S::DeleteAndClose.pick(&lang), "Shift+Delete") {
             self.delete(true);
         }
         ui.separator();
-        if btn(ui, any, ic::BOOKMARK_SIMPLE, "Penanda", "M") {
+        if btn(ui, any, ic::BOOKMARK_SIMPLE, S::Marker.pick(&lang), "M") {
             self.toggle_marker();
         }
         let one = self.selection.first().and_then(|id| self.p.find(*id)).filter(|(t, _)| !t.locked).map(|(t, c)| (t.kind, c.clone()));
@@ -131,44 +133,44 @@ impl App {
         let seen = one.as_ref().is_some_and(|(t, _)| *t != TrackKind::Audio);
         let video = seen && kind == Some(MediaKind::Video);
         let id = one.as_ref().map_or(0, |(_, c)| c.id);
-        if btn(ui, video, ic::SNOWFLAKE, "Gambar diam", "sisipkan 3 detik di garis putar") {
+        if btn(ui, video, ic::SNOWFLAKE, S::StillImage.pick(&lang), S::StillInsertHint.pick(&lang)) {
             self.freeze(id);
         }
-        if btn(ui, matches!(kind, Some(MediaKind::Video | MediaKind::Audio)), ic::REWIND, "Putar mundur", "") {
+        if btn(ui, matches!(kind, Some(MediaKind::Video | MediaKind::Audio)), ic::REWIND, S::Reverse.pick(&lang), "") {
             self.derive(id, crate::derive::Kind::Reverse);
         }
-        if btn(ui, seen, ic::FLIP_HORIZONTAL, "Cerminkan", "") {
+        if btn(ui, seen, ic::FLIP_HORIZONTAL, S::Mirror.pick(&lang), "") {
             let v = !one.as_ref().unwrap().1.transform.flip_h;
             self.run(Command::SetClip { clip: id, set: ClipPatch { flip_h: Some(v), ..Default::default() } });
         }
-        if btn(ui, seen, ic::FLIP_VERTICAL, "Balik atas bawah", "") {
+        if btn(ui, seen, ic::FLIP_VERTICAL, S::FlipVertical.pick(&lang), "") {
             let v = !one.as_ref().unwrap().1.transform.flip_v;
             self.run(Command::SetClip { clip: id, set: ClipPatch { flip_v: Some(v), ..Default::default() } });
         }
-        if btn(ui, seen, ic::ARROW_CLOCKWISE, "Putar 90 derajat", "") {
+        if btn(ui, seen, ic::ARROW_CLOCKWISE, S::Rotate90.pick(&lang), "") {
             self.turn(id);
         }
-        if btn(ui, video, ic::FILM_SLATE, "Potong per adegan", "") {
+        if btn(ui, video, ic::FILM_SLATE, S::CutScenes.pick(&lang), "") {
             self.split_scenes(id);
         }
         let many = ui.add_enabled_ui(sel, |ui| ui.menu_button(RichText::new(ic::STACK).size(17.0), |ui| self.join_menu(ui)).response).inner;
-        many.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, sel, "Gabungkan klip"));
-        many.on_hover_text("Gabung klip, klip gabungan, dan layar terbagi");
+        many.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, sel, S::MergeClips.pick(&lang)));
+        many.on_hover_text(S::MergeHover.pick(&lang));
         // Di HP semua alat berderet ke samping dan bisa digulir.
         ui.with_layout(if self.small { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) }, |ui| {
-            if ui.button("Paskan").on_hover_text("Tampilkan seluruh proyek").clicked() {
+            if ui.button(S::Fit.pick(&lang)).on_hover_text(S::ShowWholeProject.pick(&lang)).clicked() {
                 self.tl.fit = true;
             }
             let old = self.tl.zoom;
-            if btn(ui, true, ic::MAGNIFYING_GLASS_PLUS, "Perbesar", "Ctrl + roda mouse") {
+            if btn(ui, true, ic::MAGNIFYING_GLASS_PLUS, S::ZoomIn.pick(&lang), S::CtrlMouseWheel.pick(&lang)) {
                 self.tl.zoom = (self.tl.zoom * 1.4).min(800.0);
             }
             if !self.small {
                 ui.spacing_mut().slider_width = 110.0;
                 let r = ui.add(egui::Slider::new(&mut self.tl.zoom, 2.0..=800.0).logarithmic(true).show_value(false));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Perbesar timeline"));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, S::ZoomTimeline.pick(&lang)));
             }
-            if btn(ui, true, ic::MAGNIFYING_GLASS_MINUS, "Perkecil", "") {
+            if btn(ui, true, ic::MAGNIFYING_GLASS_MINUS, S::ZoomOut.pick(&lang), "") {
                 self.tl.zoom = (self.tl.zoom / 1.4).max(2.0);
             }
             if self.tl.zoom != old {
@@ -178,30 +180,30 @@ impl App {
             }
             ui.separator();
             ui.menu_button(RichText::new(ic::PLUS).size(16.0), |ui| {
-                for (k, l) in [(TrackKind::Video, "Video"), (TrackKind::Audio, "Audio"), (TrackKind::Text, "Teks")] {
-                    if ui.button(format!("Track {l}")).clicked() {
+                for (k, l) in [(TrackKind::Video, S::TrackKindVideo.pick(&lang)), (TrackKind::Audio, S::TrackKindAudio.pick(&lang)), (TrackKind::Text, S::TrackKindText.pick(&lang))] {
+                    if ui.button(super::lang::tf1(&lang, S::AddTrackName, l)).clicked() {
                         self.run(Command::AddTrack { kind: k });
                         ui.close();
                     }
                 }
             })
             .response
-            .on_hover_text("Tambah track");
+            .on_hover_text(S::AddTrack.pick(&lang));
             let toggle = |ui: &mut egui::Ui, on: bool, icon: &str, name: &str, tip: &str| {
                 let r = ui.add(egui::Button::new(RichText::new(icon).size(17.0).color(if on { c.accent } else { c.dim })).fill(Color32::TRANSPARENT).min_size(super::theme::finger(ui)));
                 r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, name));
                 r.on_hover_text(tip).clicked()
             };
-            if toggle(ui, self.settings.snap, ic::MAGNET, "Snap", "Snap: menempel ke tepi klip, penanda, dan garis putar (N)") {
+            if toggle(ui, self.settings.snap, ic::MAGNET, S::Snap.pick(&lang), S::SnapHover.pick(&lang)) {
                 self.toggle_snap();
             }
-            if toggle(ui, self.settings.pack, ic::MAGNET_STRAIGHT, "Magnet track utama", "Magnet track utama: klip video utama selalu rapat tanpa celah (P)") {
+            if toggle(ui, self.settings.pack, ic::MAGNET_STRAIGHT, S::MainTrackMagnet.pick(&lang), S::MainTrackMagnetHover.pick(&lang)) {
                 self.toggle_pack();
             }
             let rec = self.recorder.is_some();
             let m = ui.add(egui::Button::new(RichText::new(if rec { ic::STOP_CIRCLE } else { ic::MICROPHONE }).size(17.0).color(if rec { c.danger } else { c.text })).fill(Color32::TRANSPARENT).min_size(super::theme::finger(ui)));
-            m.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if rec { "Berhenti merekam" } else { "Rekam suara" }));
-            if m.on_hover_text(if rec { "Berhenti dan simpan rekaman" } else { "Rekam suara dari mikrofon di garis putar" }).clicked() {
+            m.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if rec { S::StopRecording.pick(&lang) } else { S::RecordVoice.pick(&lang) }));
+            if m.on_hover_text(if rec { S::StopAndSaveRecording.pick(&lang) } else { S::RecordFromMic.pick(&lang) }).clicked() {
                 self.toggle_record();
             }
         });
@@ -211,17 +213,18 @@ impl App {
     fn join_menu(&mut self, ui: &mut egui::Ui) {
         let many = self.selection.len() > 1;
         let group = self.selection.iter().any(|c| self.p.clip(*c).is_some_and(|c| matches!(c.content, Content::Group(_))));
+        let lang = self.settings.ui_language.clone();
         if !many && !group {
-            ui.label("Pilih beberapa klip dulu dengan Ctrl + klik.");
+            ui.label(S::SelectClipsFirst.pick(&lang));
         }
-        for (on, l, key, f) in [(many, "Gabung klip", "", App::merge as fn(&mut App)), (many, "Klip gabungan", "Ctrl+G", App::group), (group, "Urai klip gabungan", "Ctrl+Shift+G", App::ungroup)] {
+        for (on, l, key, f) in [(many, S::MergeClipsMenu.pick(&lang), "", App::merge as fn(&mut App)), (many, S::GroupClips.pick(&lang), "Ctrl+G", App::group), (group, S::UngroupClips.pick(&lang), "Ctrl+Shift+G", App::ungroup)] {
             if ui.add_enabled(on, egui::Button::new(l).shortcut_text(key)).clicked() {
                 f(self);
                 ui.close();
             }
         }
         ui.add_enabled_ui(many, |ui| {
-            ui.menu_button("Layar terbagi", |ui| {
+            ui.menu_button(S::SplitTrackMenu.pick(&lang), |ui| {
                 ui.set_max_width(230.0);
                 ui.horizontal_wrapped(|ui| {
                     for l in Layout::ALL {
@@ -644,16 +647,17 @@ impl App {
                         ui.close();
                     }
                 };
+                let lang = self.settings.ui_language.clone();
                 let set = |muted, hidden, locked| Command::SetTrack { track: t.id, name: None, muted, hidden, locked };
-                act(ui, if t.locked { "Buka kunci" } else { "Kunci" }, set(None, None, Some(!t.locked)));
+                act(ui, if t.locked { S::Unlock.pick(&lang) } else { S::Lock.pick(&lang) }, set(None, None, Some(!t.locked)));
                 if t.kind != TrackKind::Text {
-                    act(ui, if t.muted { "Bunyikan" } else { "Bisukan" }, set(Some(!t.muted), None, None));
+                    act(ui, if t.muted { S::Unmute.pick(&lang) } else { S::Mute.pick(&lang) }, set(Some(!t.muted), None, None));
                 }
                 if t.kind != TrackKind::Audio {
-                    act(ui, if t.hidden { "Tampilkan" } else { "Sembunyikan" }, set(None, Some(!t.hidden), None));
+                    act(ui, if t.hidden { S::Show.pick(&lang) } else { S::Hide.pick(&lang) }, set(None, Some(!t.hidden), None));
                 }
-                act(ui, "Rapatkan celah", Command::CloseGaps { track: t.id });
-                act(ui, "Hapus track", Command::DeleteTrack { track: t.id });
+                act(ui, S::CloseGaps.pick(&lang), Command::CloseGaps { track: t.id });
+                act(ui, S::DeleteTrack.pick(&lang), Command::DeleteTrack { track: t.id });
             });
         } else {
             h.label(RichText::new(icon).color(c.dim)).on_hover_text(&t.name);
@@ -668,23 +672,24 @@ impl App {
                 r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, format!("{tip} {}", t.name)));
                 r.on_hover_text(format!("{tip} {}", t.name)).clicked()
             };
+            let lang = self.settings.ui_language.clone();
             ui.menu_button(RichText::new(ic::DOTS_THREE_VERTICAL).color(c.dim), |ui| {
-                if ui.button("Rapatkan celah").clicked() {
+                if ui.button(S::CloseGaps.pick(&lang)).clicked() {
                     cmds.push(Command::CloseGaps { track: t.id });
                     ui.close();
                 }
-                if ui.button(RichText::new("Hapus track").color(c.danger)).clicked() {
+                if ui.button(RichText::new(S::DeleteTrack.pick(&lang)).color(c.danger)).clicked() {
                     cmds.push(Command::DeleteTrack { track: t.id });
                     ui.close();
                 }
             });
-            if b(ui, if t.locked { ic::LOCK_SIMPLE } else { ic::LOCK_SIMPLE_OPEN }, t.locked, if t.locked { "Buka kunci" } else { "Kunci" }) {
+            if b(ui, if t.locked { ic::LOCK_SIMPLE } else { ic::LOCK_SIMPLE_OPEN }, t.locked, if t.locked { S::Unlock.pick(&lang) } else { S::Lock.pick(&lang) }) {
                 cmds.push(set(None, None, Some(!t.locked)));
             }
-            if t.kind != TrackKind::Text && b(ui, if t.muted { ic::SPEAKER_SLASH } else { ic::SPEAKER_HIGH }, t.muted, if t.muted { "Bunyikan" } else { "Bisukan" }) {
+            if t.kind != TrackKind::Text && b(ui, if t.muted { ic::SPEAKER_SLASH } else { ic::SPEAKER_HIGH }, t.muted, if t.muted { S::Unmute.pick(&lang) } else { S::Mute.pick(&lang) }) {
                 cmds.push(set(Some(!t.muted), None, None));
             }
-            if t.kind != TrackKind::Audio && b(ui, if t.hidden { ic::EYE_SLASH } else { ic::EYE }, t.hidden, if t.hidden { "Tampilkan" } else { "Sembunyikan" }) {
+            if t.kind != TrackKind::Audio && b(ui, if t.hidden { ic::EYE_SLASH } else { ic::EYE }, t.hidden, if t.hidden { S::Show.pick(&lang) } else { S::Hide.pick(&lang) }) {
                 cmds.push(set(None, Some(!t.hidden), None));
             }
         });
@@ -829,19 +834,20 @@ impl App {
                     ui.close();
                 }
             };
-            act(ui, "Potong di garis putar", Command::SplitClip { clip: Some(cl.id), at: secs(self.playhead) });
-            act(ui, "Potong semua track (Ctrl+Shift+B)", Command::SplitClip { clip: None, at: secs(self.playhead) });
-            act(ui, "Gandakan", Command::DuplicateClip { clip: cl.id });
+            let lang = self.settings.ui_language.clone();
+            act(ui, S::SplitAtPlayhead.pick(&lang), Command::SplitClip { clip: Some(cl.id), at: secs(self.playhead) });
+            act(ui, S::SplitAllTracks.pick(&lang), Command::SplitClip { clip: None, at: secs(self.playhead) });
+            act(ui, S::Duplicate.pick(&lang), Command::DuplicateClip { clip: cl.id });
             if media.is_some_and(|m| m.has_audio) {
                 if media.is_some_and(|m| m.kind == MediaKind::Video) {
-                    act(ui, "Pisahkan audio", Command::DetachAudio { clip: cl.id });
+                    act(ui, S::SplitAudio.pick(&lang), Command::DetachAudio { clip: cl.id });
                 }
-                act(ui, "Cari ketukan musik", Command::AddBeats { clip: cl.id });
-                act(ui, "Buang bagian hening", Command::RemoveSilence { clip: cl.id, threshold_db: -38.0, min_silence: 0.6, padding: 0.12 });
+                act(ui, S::FindMusicBeats.pick(&lang), Command::AddBeats { clip: cl.id });
+                act(ui, S::RemoveSilence.pick(&lang), Command::RemoveSilence { clip: cl.id, threshold_db: -38.0, min_silence: 0.6, padding: 0.12 });
             }
             ui.separator();
-            act(ui, "Hapus", Command::DeleteClips { clips: vec![cl.id], ripple: false });
-            act(ui, "Hapus dan rapatkan", Command::DeleteClips { clips: vec![cl.id], ripple: true });
+            act(ui, S::Delete.pick(&lang), Command::DeleteClips { clips: vec![cl.id], ripple: false });
+            act(ui, S::DeleteAndClose.pick(&lang), Command::DeleteClips { clips: vec![cl.id], ripple: true });
             if self.selection.len() > 1 || matches!(cl.content, Content::Group(_)) {
                 ui.separator();
                 self.join_menu(ui);

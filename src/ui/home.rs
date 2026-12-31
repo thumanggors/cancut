@@ -1,5 +1,6 @@
 //! Beranda: proyek di perangkat ini, cloud, dan sampah. Di Windows menunya di samping, di HP di bawah.
 use super::cloud::Shelf;
+use super::lang::S;
 use super::theme::{bold, fit, modal, pal};
 use super::{App, Msg, Want, clock, ponsel};
 use crate::model::{Project, TPS, ticks};
@@ -295,24 +296,24 @@ impl App {
         let c = pal(ui.ctx());
         let small = self.small;
         ui.horizontal(|ui| {
-            ui.label(bold("Proyek").size(if small { 17.0 } else { 15.0 }));
+            ui.label(bold(self.t(S::Projects)).size(if small { 17.0 } else { 15.0 }));
             ui.label(RichText::new(self.entries.len().to_string()).color(c.dim));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if !small {
-                    if ui.button(format!("{} Cloud", ic::CLOUD)).on_hover_text("Proyek di cloud").clicked() {
+                    if ui.button(format!("{} {}", ic::CLOUD, self.t(S::Cloud))).on_hover_text(self.t(S::CloudProjects)).clicked() {
                         self.go(Shelf::Cloud);
                     }
-                    if ui.button(format!("{} Sampah", ic::TRASH)).clicked() {
+                    if ui.button(format!("{} {}", ic::TRASH, self.t(S::Trash))).clicked() {
                         self.go(Shelf::Trash);
                     }
                 }
-                if ui.button(if small { format!("{} Buka file", ic::FOLDER_OPEN) } else { format!("{} Buka file proyek", ic::FOLDER_OPEN) }).clicked() {
+                if ui.button(format!("{} {}", ic::FOLDER_OPEN, if small { self.t(S::OpenProjectFileShort) } else { self.t(S::OpenProjectFile) })).clicked() {
                     self.ask(Want::Project);
                 }
                 if !small {
                     let list = self.settings.list_view;
                     let r = ui.button(if list { ic::SQUARES_FOUR } else { ic::LIST });
-                    let l = if list { "Tampilkan sebagai kisi" } else { "Tampilkan sebagai daftar" };
+                    let l = if list { self.t(S::ShowGrid) } else { self.t(S::ShowList) };
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, l));
                     if r.on_hover_text(l).clicked() {
                         self.settings.list_view = !list;
@@ -321,8 +322,9 @@ impl App {
                 }
                 if self.entries.len() > 6 || !self.search.is_empty() {
                     let w = ui.available_width().min(190.0) - 8.0;
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(w).background_color(c.panel).hint_text("Cari proyek"));
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Nama yang dicari"));
+                    let hint = self.t(S::SearchProjects);
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(w).background_color(c.panel).hint_text(hint));
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::SearchedName)));
                 }
             });
         });
@@ -330,8 +332,8 @@ impl App {
             ui.add_space(if small { 120.0 } else { 24.0 });
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(ic::FILM_SLATE).size(44.0).color(c.dim));
-                ui.label(bold("Belum ada proyek").size(15.0));
-                ui.label(RichText::new(if small { "Tekan Video baru di tab Edit untuk mulai." } else { "Tekan Buat proyek, atau tarik video ke jendela ini." }).color(c.dim));
+                ui.label(bold(self.t(S::NoProjectsYet)).size(15.0));
+                ui.label(RichText::new(if small { self.t(S::NoProjectsSmall) } else { self.t(S::NoProjectsDesktop) }).color(c.dim));
             });
             return;
         }
@@ -339,11 +341,11 @@ impl App {
         let find = self.search.trim().to_lowercase();
         let entries: Vec<Entry> = self.entries.iter().filter(|e| find.is_empty() || e.name.to_lowercase().contains(&find)).cloned().collect();
         if entries.is_empty() {
-            ui.label(RichText::new("Tidak ada proyek dengan nama itu.").color(c.dim));
+            ui.label(RichText::new(self.t(S::NoProjectWithName)).color(c.dim));
         }
         let rows = small || self.settings.list_view;
         grid(ui, rows, &entries, |ui, w, e| {
-            let k = Card { name: &e.name, about: format!("{} klip · {}", e.clips, ago(e.modified)), badge: clock(ticks(e.seconds)), cover: self.cover(ui.ctx(), cover_path(&self.data, &e.id)) };
+            let k = Card { name: &e.name, about: self.tf2(S::ClipsCount, e.clips, ago(e.modified)), badge: clock(ticks(e.seconds)), cover: self.cover(ui.ctx(), cover_path(&self.data, &e.id)) };
             if card(ui, rows, w, k, |ui| self.project_tools(ui, e)) {
                 self.open_entry(&e.id);
             }
@@ -355,25 +357,25 @@ impl App {
                 ponsel::touch(ui);
             }
             let item = |ui: &mut egui::Ui, icon: &str, l: &str| ui.button(format!("{icon}  {l}")).clicked();
-            if item(ui, ic::PENCIL_SIMPLE, "Ganti nama") {
+            if item(ui, ic::PENCIL_SIMPLE, self.t(S::Rename)) {
                 self.prompt = Some(Prompt::Rename(e.clone(), e.name.clone()));
             }
-            if item(ui, ic::COPY, "Gandakan") {
+            if item(ui, ic::COPY, self.t(S::Duplicate)) {
                 match self.store.duplicate(&e.id) {
                     Ok(id) => {
                         let _ = std::fs::copy(cover_path(&self.data, &e.id), cover_path(&self.data, &id));
                         self.entries = self.store.list();
                         self.covers.clear();
-                        self.say("Proyek digandakan");
+                        self.say(self.t(S::ProjectDuplicated));
                     }
                     Err(x) => self.fail(format!("{x:#}")),
                 }
             }
-            if item(ui, ic::TRASH, "Hapus") {
+            if item(ui, ic::TRASH, self.t(S::Delete)) {
                 self.confirm_delete = Some(e.clone());
             }
         });
-        r.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Menu {}", e.name)));
+        r.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.tf1(S::MenuWithName, e.name.clone())));
         self.upload_button(ui, &e.id);
     }
 
@@ -381,36 +383,36 @@ impl App {
         let c = pal(ui.ctx());
         let small = self.small;
         ui.horizontal(|ui| {
-            ui.label(bold("Sampah").size(17.0));
+            ui.label(bold(self.t(S::Trash)).size(17.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !self.trash.is_empty() && ui.button(RichText::new("Kosongkan sampah").color(c.danger)).clicked() {
+                if !self.trash.is_empty() && ui.button(RichText::new(self.t(S::EmptyTrash)).color(c.danger)).clicked() {
                     self.prompt = Some(Prompt::Purge(None));
                 }
             });
         });
-        ui.label(RichText::new("Proyek yang dihapus tetap di sini sampai Anda menghapusnya permanen.").color(c.dim));
+        ui.label(RichText::new(self.t(S::TrashNote)).color(c.dim));
         ui.add_space(4.0);
         if self.trash.is_empty() {
             ui.add_space(ui.available_height() * 0.25);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(ic::TRASH).size(56.0).color(c.dim));
-                ui.label(bold("Sampah kosong").size(16.0));
+                ui.label(bold(self.t(S::TrashEmpty)).size(16.0));
             });
             return;
         }
         let trash = self.trash.clone();
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             grid(ui, small, &trash, |ui, w, e| {
-                let k = Card { name: &e.name, about: format!("dihapus {}", ago(e.modified)), badge: clock(ticks(e.seconds)), cover: self.cover(ui.ctx(), cover_path(&self.data, &e.id)) };
+                let k = Card { name: &e.name, about: self.tf1(S::DeletedAgo, ago(e.modified)), badge: clock(ticks(e.seconds)), cover: self.cover(ui.ctx(), cover_path(&self.data, &e.id)) };
                 card(ui, small, w, k, |ui| {
                     let r = ui.button(ic::X);
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Hapus permanen {}", e.name)));
-                    if r.on_hover_text("Hapus permanen").clicked() {
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.tf1(S::DeletePermanentlyWithName, e.name.clone())));
+                    if r.on_hover_text(self.t(S::DeletePermanently)).clicked() {
                         self.prompt = Some(Prompt::Purge(Some(e.clone())));
                     }
-                    if ui.button("Pulihkan").clicked() {
+                    if ui.button(self.t(S::Restore)).clicked() {
                         match self.store.restore(&e.id) {
-                            Ok(()) => self.say(format!("\"{}\" dipulihkan", e.name)),
+                            Ok(()) => self.say(self.tf1(S::Restored, e.name.clone())),
                             Err(x) => self.fail(format!("{x:#}")),
                         }
                         self.entries = self.store.list();
@@ -426,7 +428,7 @@ impl App {
         self.account_card(ui);
         ui.add_space(10.0);
         let c = pal(ui.ctx());
-        for (icon, l, what) in [(ic::CLOUD, "Cloud", Shelf::Cloud), (ic::TRASH, "Sampah", Shelf::Trash), (ic::GEAR, "Setelan aplikasi", Shelf::Me)] {
+        for (icon, l, what) in [(ic::CLOUD, self.t(S::Cloud), Shelf::Cloud), (ic::TRASH, self.t(S::Trash), Shelf::Trash), (ic::GEAR, self.t(S::AppSettings), Shelf::Me)] {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, l));
             ui.painter().rect_filled(r, 10, if resp.hovered() { c.raised } else { c.panel });
@@ -443,17 +445,17 @@ impl App {
         if let Some(e) = self.confirm_delete.clone() {
             modal(ctx, "hapus").show(ctx, |ui| {
                 fit(ui, 380.0);
-                ui.heading("Hapus proyek?");
-                ui.label(format!("\"{}\" dipindah ke Sampah dan bisa dipulihkan. Video, foto, dan musik aslinya tidak ikut terhapus.", e.name));
+                ui.heading(self.t(S::DeleteProject));
+                ui.label(self.tf1(S::MovedToTrash, e.name.clone()));
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new("Hapus").color(pal(ui.ctx()).danger)).clicked() {
+                    if ui.button(RichText::new(self.t(S::Delete)).color(pal(ui.ctx()).danger)).clicked() {
                         if let Err(x) = self.store.delete(&e.id) {
                             self.fail(format!("{x:#}"));
                         }
                         self.entries = self.store.list();
                         self.confirm_delete = None;
                     }
-                    if ui.button("Batal").clicked() {
+                    if ui.button(self.t(S::Cancel)).clicked() {
                         self.confirm_delete = None;
                     }
                 });
@@ -466,25 +468,25 @@ impl App {
             let mut yes = false;
             match &mut p {
                 Prompt::Rename(_, name) => {
-                    ui.heading("Ganti nama proyek");
+                    ui.heading(self.t(S::RenameProject));
                     let r = ui.add(egui::TextEdit::singleline(name).desired_width(f32::INFINITY).char_limit(120));
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Nama baru"));
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::NewName)));
                     yes = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 }
                 Prompt::Purge(e) => {
-                    ui.heading(if e.is_some() { "Hapus permanen?" } else { "Kosongkan sampah?" });
-                    let what = e.as_ref().map_or(format!("{} proyek", self.trash.len()), |e| format!("\"{}\"", e.name));
-                    ui.label(format!("{what} tidak bisa dipulihkan lagi dari {PERANGKAT} ini. Media yang diunduh dari cloud untuknya ikut dihapus; video, foto, dan musik asli Anda tidak."));
+                    ui.heading(if e.is_some() { self.t(S::DeletePermanentlyConfirm) } else { self.t(S::EmptyTrashConfirm) });
+                    let what = e.as_ref().map_or(self.tf1(S::ProjectsCountPurge, self.trash.len()), |e| format!("\"{}\"", e.name));
+                    ui.label(self.tf2(S::PurgeWarning, what, PERANGKAT));
                 }
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let (l, on, col) = match &p {
-                    Prompt::Rename(_, n) => ("Simpan", !n.trim().is_empty(), c.text),
-                    Prompt::Purge(_) => ("Hapus permanen", true, c.danger),
+                    Prompt::Rename(_, n) => (self.t(S::Save), !n.trim().is_empty(), c.text),
+                    Prompt::Purge(_) => (self.t(S::DeletePermanentlyButton), true, c.danger),
                 };
                 yes = (yes && on) || ui.add_enabled(on, egui::Button::new(RichText::new(l).color(col))).clicked();
-                (yes, ui.button("Batal").clicked())
+                (yes, ui.button(self.t(S::Cancel)).clicked())
             })
             .inner
         });

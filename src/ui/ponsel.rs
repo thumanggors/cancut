@@ -1,5 +1,6 @@
 //! Tata letak HP: pemutar di atas, timeline dengan garis putar di tengah, dan deretan alat di dasar layar.
 //! Panelnya sama dengan versi Windows; hanya susunannya yang berbeda.
+use super::lang::S;
 use super::theme::{bold, card, icon_btn, pal};
 use super::{App, Side, Tab, Want};
 use crate::commands::{ClipPatch, Command, Edge};
@@ -138,29 +139,29 @@ impl App {
     fn phone_bar(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
         ui.horizontal_centered(|ui| {
-            if icon_btn(ui, true, ic::X, "Daftar proyek", "") {
+            if icon_btn(ui, true, ic::X, self.t(S::ProjectList), "") {
                 self.close_project();
                 return;
             }
-            if icon_btn(ui, true, ic::MAGNIFYING_GLASS, "Cari alat", "") {
+            if icon_btn(ui, true, ic::MAGNIFYING_GLASS, self.t(S::SearchTools), "") {
                 self.search.clear();
                 self.sheet = if self.sheet == Some(Sheet::Search) { None } else { Some(Sheet::Search) };
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(bold("Ekspor").size(15.0).color(c.on_accent)).fill(c.accent).corner_radius(8).min_size(vec2(70.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(bold(self.t(S::Export)).size(15.0).color(c.on_accent)).fill(c.accent).corner_radius(8).min_size(vec2(70.0, 34.0))).clicked() {
                     self.open_export();
                 }
                 let now = SIZES.iter().find(|s| s.0 == self.export.short).map_or("1080p", |s| s.1);
                 let m = ui.menu_button(bold(format!("{now} {}", ic::CARET_DOWN)), |ui| {
                     ui.set_min_width(250.0);
-                    ui.label(RichText::new("Resolusi").color(c.dim).small());
+                    ui.label(RichText::new(self.t(S::Resolution)).color(c.dim).small());
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
                         for (s, l) in SIZES {
                             ui.selectable_value(&mut self.export.short, s, l);
                         }
                     });
-                    ui.label(RichText::new("Gambar per detik").color(c.dim).small());
+                    ui.label(RichText::new(self.t(S::Fps)).color(c.dim).small());
                     ui.horizontal(|ui| {
                         for f in FPS {
                             if ui.selectable_label(self.p.fps == f, f.to_string()).clicked() {
@@ -168,19 +169,19 @@ impl App {
                             }
                         }
                     });
-                    ui.label(RichText::new("Nama proyek").color(c.dim).small());
+                    ui.label(RichText::new(self.t(S::ProjectName)).color(c.dim).small());
                     self.name_edit(ui, Align2::LEFT_CENTER);
                     ui.separator();
-                    if ui.button(format!("{} Pengaturan", ic::GEAR)).clicked() {
+                    if ui.button(format!("{} {}", ic::GEAR, self.t(S::SettingsMenu))).clicked() {
                         self.show_settings = true;
                         ui.close();
                     }
-                    if ui.button(format!("{} Simpan gambar ini", ic::IMAGE)).clicked() {
+                    if ui.button(format!("{} {}", ic::IMAGE, self.t(S::SaveStill))).clicked() {
                         self.save_still();
                         ui.close();
                     }
                 });
-                m.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Resolusi dan pengaturan"));
+                m.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.t(S::ResolutionAndSettings)));
                 self.update_pill(ui);
                 self.job_status(ui);
             });
@@ -193,7 +194,7 @@ impl App {
         let bar = ui.max_rect();
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            if icon_btn(ui, true, ic::CORNERS_OUT, "Layar penuh", "") {
+            if icon_btn(ui, true, ic::CORNERS_OUT, self.t(S::FullScreen), "") {
                 self.set_full(ui.ctx(), true);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -201,15 +202,15 @@ impl App {
                     let e = self.editor.lock().unwrap();
                     (e.undo_label().is_some(), e.redo_label().is_some())
                 };
-                if icon_btn(ui, r, ic::ARROW_U_UP_RIGHT, "Ulangi", "") {
+                if icon_btn(ui, r, ic::ARROW_U_UP_RIGHT, self.t(S::Redo), "") {
                     self.redo();
                 }
-                if icon_btn(ui, u, ic::ARROW_U_UP_LEFT, "Urungkan", "") {
+                if icon_btn(ui, u, ic::ARROW_U_UP_LEFT, self.t(S::Undo), "") {
                     self.undo();
                 }
                 let on = self.settings.pack;
                 let (r, resp) = ui.allocate_exact_size(vec2(46.0, 36.0), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, "Magnet track utama"));
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, self.t(S::MainTrackMagnet)));
                 ui.painter().text(r.center() - vec2(7.0, 0.0), Align2::CENTER_CENTER, ic::MAGNET_STRAIGHT, FontId::proportional(19.0), if on { c.accent } else { c.text });
                 ui.painter().text(r.center() + vec2(12.0, 6.0), Align2::CENTER_CENTER, if on { "ON" } else { "OFF" }, FontId::new(9.0, FontFamily::Name("bold".into())), if on { c.accent } else { c.dim });
                 if resp.clicked() {
@@ -220,7 +221,7 @@ impl App {
         let play = self.player.playing();
         let b = egui::Button::new(RichText::new(if play { ic::PAUSE } else { ic::PLAY }).size(23.0)).fill(Color32::TRANSPARENT);
         let r = ui.place(Rect::from_center_size(bar.center(), vec2(56.0, 38.0)), b);
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if play { "Jeda" } else { "Putar" }));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if play { self.t(S::PausePhone) } else { self.t(S::PlayPhone) }));
         if r.clicked() {
             self.toggle_play();
         }
@@ -234,7 +235,7 @@ impl App {
         }
         let r = Rect::from_center_size(all.left_bottom() + vec2(32.0, -32.0), vec2(44.0, 44.0));
         let resp = ui.interact(r, egui::Id::unique("asisten"), Sense::click());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Buka Agent AI"));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.t(S::OpenAgentAi)));
         ui.painter().circle(r.center(), 21.0, c.raised, egui::Stroke::new(1.0, c.line));
         ui.painter().text(r.center(), Align2::CENTER_CENTER, ic::SPARKLE, FontId::proportional(22.0), c.accent);
         if resp.clicked() {
@@ -322,7 +323,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 0.0;
             if own {
                 let (r, resp) = ui.allocate_exact_size(vec2(38.0, h), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Kembali ke alat utama"));
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.t(S::MainToolsBack)));
                 ui.painter().rect_filled(Rect::from_center_size(r.center(), vec2(26.0, 44.0)), 8, c.raised);
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, ic::CARET_LEFT, FontId::proportional(18.0), c.text);
                 if resp.clicked() {
@@ -339,7 +340,7 @@ impl App {
                         let (r, resp) = ui.allocate_exact_size(vec2((w + 16.0).max(62.0), h), Sense::click());
                         let on = match act {
                             Do::Tab(t) => self.sheet == Some(Sheet::Tools) && self.tab == t,
-                            Do::Side(s, n) => self.sheet == Some(Sheet::Clip) && self.side == s && self.page.get(&s).copied().unwrap_or(0) == n && label != "Atur klip",
+                            Do::Side(s, n) => self.sheet == Some(Sheet::Clip) && self.side == s && self.page.get(&s).copied().unwrap_or(0) == n && label != self.t(S::AdjustClip),
                             Do::Ratio => self.sheet == Some(Sheet::Ratio),
                             Do::Screens => self.sheet == Some(Sheet::Screens),
                             Do::Canvas => self.sheet == Some(Sheet::Clip) && self.selection.is_empty(),
@@ -401,7 +402,7 @@ impl App {
                         self.selection = vec![id];
                         self.sheet = None;
                     }
-                    None => self.fail("Belum ada klip. Tekan + di timeline untuk menambah video atau foto."),
+                    None => self.fail(self.t(S::NoClipsYet)),
                 }
             }
             Do::Overlay => self.ask(Want::Place(true)),
@@ -444,7 +445,7 @@ impl App {
             Do::Multi => {
                 self.multi = !self.multi;
                 if self.multi {
-                    self.say("Ketuk klip lain untuk menambah pilihan");
+                    self.say(self.t(S::TapAnotherClip));
                 } else {
                     self.selection.truncate(1);
                 }
@@ -468,7 +469,7 @@ impl App {
     }
     fn screens_sheet(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Klip terpilih tampil bersamaan. Pilih susunannya.").color(c.dim).small());
+        ui.label(RichText::new(self.t(S::SelectedClipsTogether)).color(c.dim).small());
         ui.horizontal_wrapped(|ui| {
             for l in Layout::ALL {
                 if layout_tile(ui, *l) {
@@ -480,8 +481,9 @@ impl App {
     }
     fn search_sheet(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Nama alat, misalnya rasio atau kecepatan").desired_width(ui.available_width() - 6.0));
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Nama alat"));
+        let hint = self.t(S::ToolNameHint);
+        let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(hint).desired_width(ui.available_width() - 6.0));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::ToolName)));
         let q = self.search.trim().to_lowercase();
         let mut v: Vec<Item> = self.clip_tools();
         v.extend(ROOT);
@@ -493,14 +495,14 @@ impl App {
                     continue;
                 }
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Alat {label}")));
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.tf1(S::ToolWithName, label)));
                 ui.painter().text(r.left_center() + vec2(18.0, 0.0), Align2::CENTER_CENTER, icon, FontId::proportional(20.0), c.text);
                 ui.painter().text(r.left_center() + vec2(42.0, 0.0), Align2::LEFT_CENTER, *label, FontId::proportional(14.0), c.text);
                 if resp.clicked() {
                     hit = Some(*act);
                 }
             }
-            if ui.button("Cari kata di dalam ucapan dan teks").clicked() {
+            if ui.button(self.t(S::SearchWordsInSpeech)).clicked() {
                 (self.tab, self.sheet) = (Tab::Subtitle, Some(Sheet::Tools));
                 self.sub.insert(Tab::Subtitle, super::panels::FIND);
             }
@@ -515,11 +517,11 @@ impl App {
         ui.horizontal(|ui| {
             let t = match s {
                 Sheet::Tools => super::panels::TABS.iter().find(|t| t.0 == self.tab).map_or("", |t| t.2),
-                Sheet::Clip if self.selection.is_empty() => "Kanvas dan latar",
-                Sheet::Clip => "Atur klip",
-                Sheet::Ratio => "Rasio aspek",
-                Sheet::Screens => "Layar terbagi",
-                Sheet::Search => "Cari alat",
+                Sheet::Clip if self.selection.is_empty() => self.t(S::CanvasAndBackground),
+                Sheet::Clip => self.t(S::AdjustClip),
+                Sheet::Ratio => self.t(S::AspectRatio),
+                Sheet::Screens => self.t(S::SplitTrackMenu),
+                Sheet::Search => self.t(S::SearchTools),
             };
             ui.add_space(4.0);
             ui.label(bold(t).size(15.0));

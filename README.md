@@ -48,7 +48,7 @@ Swap filters while the video plays. The preview and the export are drawn by the 
 - 🦀 **One Rust codebase** for both Windows and Android.
 
 > [!IMPORTANT]
-> The app's interface is in Indonesian only for now. Help with translation is welcome; please open an issue first.
+> The interface is available in Indonesian and English. Pick the language in **Settings** — Indonesian is the default.
 
 ## ✨ Showcase
 
@@ -89,7 +89,7 @@ Swap filters while the video plays. The preview and the export are drawn by the 
 | 🤖 **AI agent** | Describe the video and let the AI you chose assemble a first cut |
 | 📤 **Export** | 480p to 8K, MP4 or MOV, H.264 or HEVC |
 
-**Not there yet:** official macOS, Linux and iOS builds (proposals for [macOS](https://github.com/thumanggors/cancut/pull/6) and [Linux](https://github.com/thumanggors/cancut/pull/23) are open), other interface languages, Google sign-in and cloud sync in the official release, team editing, and AI image or video generation.
+**Not there yet:** official macOS, Linux and iOS builds (proposals for [macOS](https://github.com/thumanggors/cancut/pull/6) and [Linux](https://github.com/thumanggors/cancut/pull/23) are open), interface languages other than Indonesian and English, Google sign-in and cloud sync in the official release, team editing, and AI image or video generation.
 
 ## 🧵 How it works
 

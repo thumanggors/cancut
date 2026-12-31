@@ -64,6 +64,8 @@ pub struct Settings {
     pub export_dir: String,
     pub whisper_model: String,
     pub language: String,
+    /// Bahasa antarmuka: "id" atau "en".
+    pub ui_language: String,
     pub snap: bool,
     /// Magnet track utama: klip video utama selalu rapat.
     pub pack: bool,
@@ -89,6 +91,7 @@ impl Default for Settings {
             export_dir: String::new(),
             whisper_model: "base".into(),
             language: "id".into(),
+            ui_language: "id".into(),
             snap: true,
             pack: crate::sistem::PONSEL,
             update_url: String::new(),

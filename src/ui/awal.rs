@@ -2,6 +2,7 @@
 //! Tiap kartu membuka fitur yang memang ada: pilih video, masuk timeline, lalu panelnya terbuka.
 use super::cloud::Shelf;
 use super::home::fill_cover;
+use super::lang::S;
 use super::theme::{bold, icon_btn, pal};
 use super::{App, Sheet, Side, Tab, Want};
 use crate::commands::Command;
@@ -281,25 +282,26 @@ impl App {
         p.text(r.min + vec2(16.0, 21.0), Align2::LEFT_CENTER, ic::SPARKLE, FontId::proportional(18.0), color(0x5CEBF5));
         p.text(r.min + vec2(42.0, 21.0), Align2::LEFT_CENTER, "Agent AI", FontId::proportional(14.5), Color32::WHITE);
         let mut head = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(r.min + vec2(14.0, 40.0), vec2(r.width() - 24.0, 26.0))));
-        head.add(egui::Label::new(bold("Tulis ide, AI menyusun").italics().size(18.0).color(Color32::WHITE)).truncate().selectable(false));
+        head.add(egui::Label::new(bold(self.t(S::WriteIdeaAiBuilds)).italics().size(18.0).color(Color32::WHITE)).truncate().selectable(false));
         let field = Rect::from_min_max(pos2(r.left() + 12.0, r.bottom() - 50.0), r.max - vec2(12.0, 12.0));
         p.rect_filled(field, 8, Color32::from_white_alpha(38));
         let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(field.shrink2(vec2(10.0, 4.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
         let can = !self.agent_ui.idea.trim().is_empty();
         let go = ui.add_enabled(can, egui::Button::new(RichText::new(ic::ARROW_UP).size(15.0).color(Color32::WHITE)).fill(Color32::from_white_alpha(60)).corner_radius(14).min_size(vec2(28.0, 28.0)));
-        go.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can, "Mulai dengan Agent AI"));
+        go.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, can, self.t(S::StartWithAgentAi)));
         let w = ui.available_width();
+        let hint = self.t(S::WriteIdeaOrTask);
         let e = ui.add(
             egui::TextEdit::singleline(&mut self.agent_ui.idea)
                 .desired_width(w)
                 .frame(egui::Frame::NONE)
                 .background_color(Color32::TRANSPARENT)
                 .text_color(Color32::WHITE)
-                .hint_text(RichText::new("Tulis ide atau tugas").color(Color32::from_white_alpha(150))),
+                .hint_text(RichText::new(hint).color(Color32::from_white_alpha(150))),
         );
-        e.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Ide untuk Agent AI"));
+        e.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, self.t(S::IdeaForAgentAi)));
         let enter = e.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if can && (go.on_hover_text("Pilih videonya, lalu periksa ide dan izinnya").clicked() || enter) {
+        if can && (go.on_hover_text(self.t(S::PickVideoFirst)).clicked() || enter) {
             self.start(Start::Agent);
         }
     }
@@ -360,13 +362,13 @@ impl App {
             ui.set_max_width(w);
             let tex = self.art(ui.ctx(), "spanduk");
             let (r, resp) = ui.allocate_exact_size(vec2(w, 120.0), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Buat proyek"));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.t(S::NewProject)));
             fill_cover(ui.painter(), r, 10.0, &tex);
             if resp.hovered() {
                 ui.painter().rect_filled(r, 10, Color32::from_white_alpha(22));
             }
             let ink = Color32::from_rgb(4, 18, 24);
-            let g = ui.painter().layout_no_wrap("Buat proyek".into(), heavy(23.0), ink);
+            let g = ui.painter().layout_no_wrap(self.t(S::NewProject).into(), heavy(23.0), ink);
             let left = r.center().x - (g.size().x + 42.0) / 2.0;
             let b = Rect::from_center_size(pos2(left + 14.0, r.center().y), vec2(28.0, 28.0));
             ui.painter().rect_filled(b, 5, ink);
@@ -387,7 +389,7 @@ impl App {
                 }
             });
             ui.add_space(14.0);
-            ui.label(bold("Alat kreatif").size(15.0));
+            ui.label(bold(self.t(S::CreativeTools)).size(15.0));
             let id = egui::Id::unique("geser-alat");
             let (one, n) = (196.0, TOOLS.len() - 4);
             let most = (n as f32 * (one + 14.0) - 14.0 - w).max(0.0);
@@ -407,7 +409,7 @@ impl App {
                 })
             });
             let (x, area) = (row.inner.state.clamped_offset().x, row.response.rect);
-            for (show, icon, name, at, to) in [(x > 1.0, ic::CARET_LEFT, "Alat sebelumnya", area.left() + 20.0, x - 2.0 * (one + 14.0)), (x < most - 1.0, ic::CARET_RIGHT, "Alat berikutnya", area.right() - 20.0, x + 2.0 * (one + 14.0))] {
+            for (show, icon, name, at, to) in [(x > 1.0, ic::CARET_LEFT, self.t(S::PrevTools), area.left() + 20.0, x - 2.0 * (one + 14.0)), (x < most - 1.0, ic::CARET_RIGHT, self.t(S::NextTools), area.right() - 20.0, x + 2.0 * (one + 14.0))] {
                 if !show {
                     continue;
                 }
@@ -438,7 +440,7 @@ impl App {
             let who = self.awan.signed_in();
             let tex = self.art(ui.ctx(), "masuk");
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
-            let name = if who { "Buka cloud" } else { "Masuk dengan Google" };
+            let name = if who { self.t(S::OpenCloud) } else { self.t(S::SignInGoogle) };
             let resp = press(ui, r, name);
             fill_cover(ui.painter(), r, 6.0, &tex);
             ui.painter().text(r.center(), Align2::CENTER_CENTER, name, heavy(12.5), Color32::from_rgb(8, 18, 26));
@@ -466,21 +468,21 @@ impl App {
             resp.clicked()
         };
         let at = self.awan.shelf;
-        if item(ui, at == Shelf::Here, ic::HOUSE, "Beranda", "Rak Beranda".into()) {
+        if item(ui, at == Shelf::Here, ic::HOUSE, self.t(S::Home), self.tf1(S::ShelfWithName, self.t(S::Home))) {
             self.go(Shelf::Here);
         }
-        rule(ui, "Buat dengan AI");
-        if item(ui, at == Shelf::Lab, ic::SPARKLE, "Lab AI", "Rak Lab AI".into()) {
+        rule(ui, self.t(S::MakeWithAi));
+        if item(ui, at == Shelf::Lab, ic::SPARKLE, self.t(S::LabAi), self.tf1(S::ShelfWithName, self.t(S::LabAi))) {
             self.go(Shelf::Lab);
         }
         for i in ["Subtitle otomatis", "Teks jadi suara", "Edit lewat teks"].map(tool) {
-            if item(ui, false, TOOLS[i].icon, TOOLS[i].name, format!("Mulai {}", TOOLS[i].name)) {
+            if item(ui, false, TOOLS[i].icon, TOOLS[i].name, self.tf1(S::StartWithTool, TOOLS[i].name)) {
                 self.start(Start::Tool(i));
             }
         }
-        rule(ui, "Kelola");
-        for (s, icon, l) in [(Shelf::Cloud, ic::CLOUD, "Cloud"), (Shelf::Trash, ic::TRASH, "Sampah")] {
-            if item(ui, at == s, icon, l, format!("Rak {l}")) {
+        rule(ui, self.t(S::Manage));
+        for (s, icon, l) in [(Shelf::Cloud, ic::CLOUD, self.t(S::Cloud)), (Shelf::Trash, ic::TRASH, self.t(S::Trash))] {
+            if item(ui, at == s, icon, l, self.tf1(S::ShelfWithName, l)) {
                 self.go(s);
             }
         }
@@ -493,9 +495,9 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             super::theme::reveal(ui);
             let w = ui.available_width() - 6.0;
-            ui.label(bold("Lab AI").size(17.0));
+            ui.label(bold(self.t(S::LabAi)).size(17.0));
             self.agent_box(ui, vec2(if small { w } else { w.min(560.0) }, 130.0));
-            ui.label(RichText::new("Subtitle, hapus latar, dan bingkai otomatis bekerja di perangkat ini. Agent AI dan terjemahan memakai layanan AI yang Anda hubungkan, setelah Anda izinkan.").color(c.dim).small());
+            ui.label(RichText::new(self.t(S::LabNote)).color(c.dim).small());
             ui.add_space(4.0);
             let v = ["Subtitle otomatis", "Hapus latar", "Video vertikal", "Potong per adegan", "Edit lewat teks", "Terjemahan", "Lacak objek", "Teks jadi suara"].map(tool);
             let n = if small { 2 } else { ((w + 14.0) / 214.0).floor().max(1.0) as usize };
@@ -543,7 +545,7 @@ impl App {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 112.0), Sense::hover());
                 let a = Rect::from_min_size(r.min, vec2((w - 10.0) * 0.615, 112.0));
                 let b = Rect::from_min_max(pos2(a.right() + 10.0, r.top()), r.max);
-                for (r, icon, name) in [(a, ic::PLUS, "Video baru"), (b, ic::IMAGE, "Edit foto")] {
+                for (r, icon, name) in [(a, ic::PLUS, self.t(S::NewVideo)), (b, ic::IMAGE, self.t(S::EditPhoto))] {
                     let resp = press(ui, r, name);
                     let p = ui.painter();
                     fill_cover(p, r, 16.0, &glass);
@@ -553,7 +555,7 @@ impl App {
                     p.text(r.center() + vec2(0.0, 18.0), Align2::CENTER_CENTER, name, heavy(17.0), Color32::from_rgb(8, 12, 20));
                     ring(ui, &resp, r, 16.0);
                     if resp.clicked() {
-                        if name == "Video baru" { self.new_project() } else { self.start(Start::Photo) }
+                        if name == self.t(S::NewVideo) { self.new_project() } else { self.start(Start::Photo) }
                     }
                 }
                 ui.add_space(14.0);
@@ -593,9 +595,9 @@ impl App {
     /// Baris teratas HP: akun di kiri, pencarian dan kabar pembaruan di kanan.
     fn phone_head(&mut self, ui: &mut egui::Ui, r: Rect) {
         let who = self.awan.signed_in();
-        let text = if who { "Lanjutkan proyek dari cloud" } else { "Masuk untuk simpan ke cloud" };
+        let text = if who { self.t(S::ContinueFromCloud) } else { self.t(S::SignInSaveCloud) };
         let find = Rect::from_min_size(pos2(r.right() - 36.0, r.top()), vec2(36.0, 36.0));
-        let resp = press(ui, find, "Cari proyek");
+        let resp = press(ui, find, self.t(S::FindProjects));
         ui.painter().circle_filled(find.center(), 18.0, Color32::from_black_alpha(110));
         ui.painter().text(find.center(), Align2::CENTER_CENTER, ic::MAGNIFYING_GLASS, FontId::proportional(19.0), Color32::WHITE);
         if resp.clicked() {
@@ -617,14 +619,14 @@ impl App {
     }
     /// Ajakan yang berganti tiap beberapa detik.
     fn phone_slide(&mut self, ui: &mut egui::Ui, w: f32) {
-        const S: [(&str, &str, &str); 3] = [("Ucapan di video menjadi teks", "Coba subtitle otomatis", "Subtitle otomatis"), ("Tanpa layar hijau", "Hapus latar video", "Hapus latar"), ("120 efek siap pakai", "Beri suasana baru", "Efek")];
+        let S: [(&str, &str, &str); 3] = [(self.t(S::PromoSpeechSmall), self.t(S::PromoSpeechBig), "Subtitle otomatis"), (self.t(S::PromoGreenSmall), self.t(S::PromoGreenBig), "Hapus latar"), (self.t(S::PromoFxSmall), self.t(S::PromoFxBig), "Efek")];
         let now = ui.input(|i| i.time);
         let n = (now / 6.0) as usize % S.len();
         ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(6.0 - now % 6.0 + 0.05));
         let (small, big, to) = S[n];
         let (r, _) = ui.allocate_exact_size(vec2(w, 54.0), Sense::hover());
-        let resp = press(ui, r, "Ajakan");
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Ajakan: {big}")));
+        let resp = press(ui, r, self.t(S::Promo));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, self.tf1(S::PromoLabel, big)));
         let p = ui.painter();
         line(p, r.min, w - 60.0, small, heavy(13.5), Color32::from_white_alpha(215));
         let x = line(p, r.min + vec2(0.0, 21.0), w - 90.0, big, heavy(22.0), Color32::WHITE);
@@ -650,7 +652,7 @@ impl App {
         let v: Vec<_> = self.entries.iter().take(4).cloned().collect();
         for (i, e) in v.iter().enumerate() {
             let r = Rect::from_min_size(r.min + vec2((one + 8.0) * i as f32, 0.0), vec2(one, one));
-            let resp = press(ui, r, &format!("Buka {}", e.name));
+            let resp = press(ui, r, &self.tf1(S::OpenProject, e.name.clone()));
             let cover = self.cover(ui.ctx(), cover_path(&self.data, &e.id));
             let p = ui.painter();
             p.rect_filled(r, 12, c.raised);
@@ -671,7 +673,7 @@ impl App {
             }
         }
         let r = Rect::from_min_size(r.min + vec2((one + 8.0) * v.len() as f32, 0.0), vec2(one, one));
-        let resp = press(ui, r, "Semua proyek");
+        let resp = press(ui, r, self.t(S::AllProjects));
         ui.painter().rect_filled(r, 12, color(0xA9C2CE));
         ui.painter().text(r.center(), Align2::CENTER_CENTER, ic::CARET_RIGHT, FontId::proportional(20.0), Color32::WHITE);
         if resp.clicked() {
@@ -683,14 +685,14 @@ impl App {
         let c = pal(ui.ctx());
         let all = ui.max_rect();
         ui.painter().hline(all.x_range(), all.top(), egui::Stroke::new(1.0, c.line));
-        let v = [(Shelf::Here, ic::SCISSORS, "Edit"), (Shelf::All, ic::FOLDERS, "Proyek"), (Shelf::Lab, ic::SPARKLE, "Lab AI"), (Shelf::Cloud, ic::CLOUD, "Cloud"), (Shelf::Me, ic::USER, "Saya")];
+        let v = [(Shelf::Here, ic::SCISSORS, self.t(S::Edit)), (Shelf::All, ic::FOLDERS, self.t(S::All)), (Shelf::Lab, ic::SPARKLE, self.t(S::LabAi)), (Shelf::Cloud, ic::CLOUD, self.t(S::Cloud)), (Shelf::Me, ic::USER, self.t(S::Me))];
         let one = all.width() / v.len() as f32;
         for (i, (s, icon, l)) in v.into_iter().enumerate() {
             let r = Rect::from_min_size(all.min + vec2(one * i as f32, 0.0), vec2(one, all.height()));
             let resp = ui.interact(r, egui::Id::unique(("beranda-menu", i)), Sense::click());
             // Sampah dibuka dari halaman Saya.
             let on = self.awan.shelf == s || (s == Shelf::Me && self.awan.shelf == Shelf::Trash);
-            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, format!("Rak {l}")));
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, self.tf1(S::ShelfWithName, l)));
             ui.painter().text(r.center() - vec2(0.0, 9.0), Align2::CENTER_CENTER, icon, FontId::proportional(23.0), if on { c.accent } else { c.dim });
             ui.painter().text(r.center() + vec2(0.0, 14.0), Align2::CENTER_CENTER, l, heavy(11.5), if on { c.text } else { c.dim });
             if resp.clicked() {
@@ -700,11 +702,11 @@ impl App {
     }
     /// Tombol beranda di kanan atas komputer.
     pub(crate) fn home_icons(&mut self, ui: &mut egui::Ui) {
-        if ui.button(format!("{} Pengaturan", ic::GEAR)).clicked() {
+        if ui.button(format!("{} {}", ic::GEAR, self.t(S::Settings))).clicked() {
             self.show_settings = true;
         }
         let dark = ui.ctx().theme() == egui::Theme::Dark;
-        let l = if dark { "Tema terang" } else { "Tema gelap" };
+        let l = if dark { self.t(S::LightThemeLabel) } else { self.t(S::DarkThemeLabel) };
         let r = ui.button(if dark { ic::SUN } else { ic::MOON });
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, l));
         if r.on_hover_text(l).clicked() {
@@ -714,7 +716,7 @@ impl App {
         self.job_status(ui);
     }
     pub(crate) fn gear(&mut self, ui: &mut egui::Ui) {
-        if icon_btn(ui, true, ic::GEAR, "Pengaturan", "") {
+        if icon_btn(ui, true, ic::GEAR, self.t(S::Settings), "") {
             self.show_settings = true;
         }
     }

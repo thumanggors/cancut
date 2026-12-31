@@ -59,6 +59,7 @@ Ganti filter sambil videonya jalan. Pratinjau dan hasil ekspor digambar oleh mes
 |---|---|---|
 | 🪟 Windows | [Installer `.exe`](https://github.com/thumanggors/cancut/releases/latest) | Windows 64-bit |
 | 🤖 Android | [`.apk`](https://github.com/thumanggors/cancut/releases/latest) | Android 10 ke atas, arm64 |
+| 🐧 Linux | [AppImage & Arch AUR](linux/README.md) | Linux 64-bit, FFmpeg, Vulkan/OpenGL |
 
 1. Pasang, lalu buka CanCut.
 2. Tekan **Buat proyek** (di HP: **Video baru**), lalu masukkan video.
@@ -78,7 +79,7 @@ Ganti filter sambil videonya jalan. Pratinjau dan hasil ekspor digambar oleh mes
 | 🤖 **Agent AI** | Tulis ide videonya, lalu AI pilihan Anda menyusun potongan awal |
 | 📤 **Ekspor** | 480p sampai 8K, MP4 atau MOV, H.264 atau HEVC |
 
-**Yang belum ada:** versi resmi macOS, Linux, dan iOS (usulan untuk [macOS](https://github.com/thumanggors/cancut/pull/6) dan [Linux](https://github.com/thumanggors/cancut/pull/23) sudah masuk), tampilan dalam bahasa lain, login Google dan sinkronisasi cloud di rilis resmi, kerja tim, serta pembuatan gambar atau video dengan AI.
+**Yang belum ada:** versi resmi macOS dan iOS (usulan untuk [macOS](https://github.com/thumanggors/cancut/pull/6) sudah masuk), tampilan dalam bahasa lain, login Google dan sinkronisasi cloud di rilis resmi, kerja tim, serta pembuatan gambar atau video dengan AI.
 
 ## 🧵 Cara kerja
 

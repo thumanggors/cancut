@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.thumanggors.cancut</id>
+  <name>CanCut</name>
+  <summary>Editor video desktop gratis dan open source berbahasa Indonesia</summary>
+  <summary xml:lang="en">Free and open source desktop video editor</summary>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="io.github.thumanggors">
+    <name>Vexana Digital</name>
+  </developer>
+  <description>
+    <p>
+      CanCut adalah editor video desktop gratis dan open source berbahasa Indonesia.
+      Semua proses penyuntingan, efek GPU, dan ekspor berjalan langsung di perangkat Anda
+      tanpa watermark dan tanpa wajib masuk akun.
+    </p>
+  </description>
+  <launchable type="desktop-id">cancut.desktop</launchable>
+  <url type="homepage">https://github.com/thumanggors/cancut</url>
+  <url type="bugtracker">https://github.com/thumanggors/cancut/issues</url>
+  <url type="vcs-browser">https://github.com/thumanggors/cancut</url>
+  <content_rating type="oars-1.1" />
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+    <category>AudioVideoEditing</category>
+  </categories>
+  <provides>
+    <binary>cancut</binary>
+  </provides>
+  <releases>
+    <release version="0.5.0" date="2026-12-30" />
+  </releases>
+</component>

@@ -1,0 +1,62 @@
+# Maintainer: zuraruldev <zuraruldev@users.noreply.github.com>
+pkgname=cancut
+pkgver=0.5.0
+pkgrel=1
+pkgdesc="Editor video desktop gratis dan open source berbahasa Indonesia"
+arch=('x86_64')
+url="https://github.com/thumanggors/cancut"
+license=('GPL-3.0-only')
+depends=(
+  'alsa-lib'
+  'ffmpeg'
+  'gcc-libs'
+  'glibc'
+  'hicolor-icon-theme'
+  'xdg-utils'
+)
+makedepends=('cargo')
+optdepends=(
+  'vulkan-icd-loader: akselerasi GPU Vulkan'
+  'wayland: dukungan sesi Wayland'
+  'libxkbcommon: masukan papan ketik di Wayland'
+  'libx11: dukungan sesi X11/XWayland'
+  'ttf-dejavu: huruf antarmuka bawaan'
+  'noto-fonts: alternatif huruf antarmuka'
+  'whisper.cpp: subtitle otomatis dari ucapan'
+)
+# Cargo.toml sudah mengatur lto = "thin"; matikan LTO GCC dari makepkg untuk crate C (ring/aws-lc).
+options=('!lto')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+# Perbarui dengan `updpkgsums` saat menerbitkan rilis bertag ke AUR.
+sha256sums=('SKIP')
+
+prepare() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release --bin cancut
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --lib
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  install -Dm755 "target/release/cancut" "${pkgdir}/usr/bin/cancut"
+  install -Dm644 "linux/cancut.desktop" "${pkgdir}/usr/share/applications/cancut.desktop"
+  install -Dm644 "assets/logo.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/cancut.png"
+  install -Dm644 "linux/io.github.thumanggors.cancut.metainfo.xml" \
+    "${pkgdir}/usr/share/metainfo/io.github.thumanggors.cancut.metainfo.xml"
+  install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "LISENSI.md" "${pkgdir}/usr/share/licenses/${pkgname}/LISENSI.md"
+}

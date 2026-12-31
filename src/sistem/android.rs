@@ -17,6 +17,13 @@ use winit::platform::android::activity::AndroidApp;
 pub const NAMA: &str = "Android";
 pub const PERANGKAT: &str = "HP";
 pub const IZIN_MIK: &str = "Periksa izin mikrofon CanCut di Setelan HP.";
+pub const BRANKAS: &str = "Android Keystore";
+pub const PETUNJUK_SUARA: &str = "Suara Indonesia belum ada di HP ini. Tambahkan lewat Setelan HP, Text-to-speech, lalu buka ulang CanCut.";
+pub const CTRL: &str = "Ctrl";
+pub const PASANG_SENDIRI: bool = false;
+/// FFmpeg di sini bisa 9.1 ke atas: menolak `-thread_queue_size`, dan penyandi AAC bawaannya bisa
+/// berputar tanpa henti.
+pub const FFMPEG_BARU: bool = true;
 
 // ---------- Jembatan ke Java ----------
 
@@ -126,6 +133,13 @@ pub fn background(c: &mut Command) {
 /// Android hanya mau menjalankan program yang bernama seperti pustaka.
 pub fn program_file(name: &str) -> String {
     format!("lib{}.so", name.replace('-', "_"))
+}
+pub fn program_dirs() -> Vec<PathBuf> {
+    vec![]
+}
+/// Program langganan tidak ada di HP.
+pub fn cli_names(_: &str) -> Vec<String> {
+    vec![]
 }
 pub fn home() -> Option<PathBuf> {
     Some(paths()[1].clone())

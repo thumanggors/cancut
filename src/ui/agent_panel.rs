@@ -127,7 +127,7 @@ impl App {
                     }
                 }
             });
-            ui.label(RichText::new(if crate::sistem::PONSEL { "Disimpan terenkripsi oleh Android, bukan di file proyek." } else { "Disimpan di Windows Credential Manager, bukan di file proyek." }).color(c.dim).small());
+            ui.label(RichText::new(if crate::sistem::PONSEL { "Disimpan terenkripsi oleh Android, bukan di file proyek.".to_string() } else { format!("Disimpan di {}, bukan di file proyek.", crate::sistem::BRANKAS) }).color(c.dim).small());
         }
         ui.label("Model");
         let mut m = cl.model.clone();

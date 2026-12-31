@@ -161,7 +161,7 @@ impl App {
             ui.add(egui::Slider::new(&mut self.speech.rate, 0.5..=2.0).fixed_decimals(2).suffix("x"));
         });
         if !v.iter().any(|x| x.language.starts_with("id")) {
-            ui.label(egui::RichText::new(if crate::sistem::PONSEL { "Suara Indonesia belum ada di HP ini. Tambahkan lewat Setelan HP, Text-to-speech, lalu buka ulang CanCut." } else { "Suara Indonesia belum ada di Windows ini. Tambahkan lewat Setelan Windows, Waktu & bahasa, Ucapan, lalu buka ulang CanCut." }).color(c.dim).small());
+            ui.label(egui::RichText::new(crate::sistem::PETUNJUK_SUARA).color(c.dim).small());
         }
         true
     }

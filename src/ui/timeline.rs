@@ -98,10 +98,10 @@ impl App {
         };
         let btn = |ui: &mut egui::Ui, on: bool, icon: &str, name: &str, tip: &str| super::theme::icon_btn(ui, on, icon, name, tip);
         ui.spacing_mut().item_spacing.x = 3.0;
-        if btn(ui, u.is_some(), ic::ARROW_U_UP_LEFT, "Urungkan", &format!("{}, Ctrl+Z", u.as_deref().unwrap_or("tidak ada"))) {
+        if btn(ui, u.is_some(), ic::ARROW_U_UP_LEFT, "Urungkan", &format!("{}, {}+Z", u.as_deref().unwrap_or("tidak ada"), crate::sistem::CTRL)) {
             self.undo();
         }
-        if btn(ui, r.is_some(), ic::ARROW_U_UP_RIGHT, "Ulangi", &format!("{}, Ctrl+Y", r.as_deref().unwrap_or("tidak ada"))) {
+        if btn(ui, r.is_some(), ic::ARROW_U_UP_RIGHT, "Ulangi", &format!("{}, {}+Y", r.as_deref().unwrap_or("tidak ada"), crate::sistem::CTRL)) {
             self.redo();
         }
         ui.separator();
@@ -160,7 +160,7 @@ impl App {
                 self.tl.fit = true;
             }
             let old = self.tl.zoom;
-            if btn(ui, true, ic::MAGNIFYING_GLASS_PLUS, "Perbesar", "Ctrl + roda mouse") {
+            if btn(ui, true, ic::MAGNIFYING_GLASS_PLUS, "Perbesar", &format!("{} + roda mouse", crate::sistem::CTRL)) {
                 self.tl.zoom = (self.tl.zoom * 1.4).min(800.0);
             }
             if !self.small {
@@ -212,10 +212,10 @@ impl App {
         let many = self.selection.len() > 1;
         let group = self.selection.iter().any(|c| self.p.clip(*c).is_some_and(|c| matches!(c.content, Content::Group(_))));
         if !many && !group {
-            ui.label("Pilih beberapa klip dulu dengan Ctrl + klik.");
+            ui.label(format!("Pilih beberapa klip dulu dengan {} + klik.", crate::sistem::CTRL));
         }
         for (on, l, key, f) in [(many, "Gabung klip", "", App::merge as fn(&mut App)), (many, "Klip gabungan", "Ctrl+G", App::group), (group, "Urai klip gabungan", "Ctrl+Shift+G", App::ungroup)] {
-            if ui.add_enabled(on, egui::Button::new(l).shortcut_text(key)).clicked() {
+            if ui.add_enabled(on, egui::Button::new(l).shortcut_text(key.replace("Ctrl", crate::sistem::CTRL))).clicked() {
                 f(self);
                 ui.close();
             }
@@ -830,7 +830,7 @@ impl App {
                 }
             };
             act(ui, "Potong di garis putar", Command::SplitClip { clip: Some(cl.id), at: secs(self.playhead) });
-            act(ui, "Potong semua track (Ctrl+Shift+B)", Command::SplitClip { clip: None, at: secs(self.playhead) });
+            act(ui, &format!("Potong semua track ({}+Shift+B)", crate::sistem::CTRL), Command::SplitClip { clip: None, at: secs(self.playhead) });
             act(ui, "Gandakan", Command::DuplicateClip { clip: cl.id });
             if media.is_some_and(|m| m.has_audio) {
                 if media.is_some_and(|m| m.kind == MediaKind::Video) {

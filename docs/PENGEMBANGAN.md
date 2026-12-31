@@ -21,6 +21,20 @@ Editor video Windows dan Android berbahasa Indonesia, ditulis dengan Rust.
 - Contoh di kartu efek, filter, transisi, dan animasi: pohon yang bergoyang, digambar dari kode (`src/ui/pohon.rs`) lalu diberi efek aslinya oleh compositor yang sama dengan pratinjau. Kartu berhenti bergerak saat video diputar, diekspor, atau direkam, dan bisa dimatikan di Pengaturan.
 - Lisensi: `LISENSI.md`, dibuat ulang dengan `python alat/lisensi.py`.
 
+## macOS (percobaan)
+
+Belum ada `.app`, `.dmg`, maupun rilis otomatis; CanCut dijalankan dari sumbernya.
+
+```bash
+brew install ffmpeg-full whisper-cpp
+cargo run --release
+```
+
+- Model pemisah latar dan wajah diambil dari bahan yang sama dengan Windows (`alat/bahan.py buka`). Program `.exe` di dalamnya tidak dipakai.
+- FFmpeg dan `whisper-cli` dicari di `vendor/`, lalu di folder Homebrew dan `~/.local/bin`. `CANCUT_FFMPEG=/folder` memaksa folder FFmpeg tertentu.
+- Data ada di `~/Library/Application Support/CanCut`, API key di Keychain, suara pembaca dari perintah `say`, dan ekspor memakai VideoToolbox bila berhasil.
+- Izin mikrofon dan jendela file mengikuti Terminal yang menjalankannya.
+
 ## Akun Google dan cloud
 
 CanCut Windows dan CanCut HP tidak saling terhubung. Proyeknya bertemu lewat akun Google yang sama:

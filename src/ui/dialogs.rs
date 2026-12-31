@@ -424,7 +424,8 @@ impl App {
             super::theme::reveal(ui);
             ui.horizontal(|ui| {
                 ui.label("Tema");
-                for (id, l) in [("dark", "Gelap"), ("light", "Terang"), ("system", if crate::sistem::PONSEL { "Ikuti HP" } else { "Ikuti Windows" })] {
+                let ikuti = format!("Ikuti {}", if crate::sistem::PONSEL { "HP" } else { crate::sistem::NAMA });
+                for (id, l) in [("dark", "Gelap"), ("light", "Terang"), ("system", ikuti.as_str())] {
                     if ui.selectable_label(self.settings.theme == id, l).clicked() {
                         self.set_theme(ctx, id);
                     }
@@ -481,7 +482,7 @@ impl App {
             ui.label(bold("Tombol cepat"));
             egui::Grid::new("tombol").num_columns(4).spacing([14.0, 4.0]).show(ui, |ui| {
                 for (i, (k, t)) in [("Spasi", "Putar/jeda"), ("Ctrl+B", "Potong"), ("Ctrl+Shift+B", "Potong semua track"), ("Q / W", "Buang kiri/kanan"), ("Delete", "Hapus"), ("Shift+Delete", "Hapus dan rapatkan"), ("Alt + tarik tepi", "Trim dan rapatkan"), ("Ctrl+Z / Y", "Urungkan/ulangi"), ("← / →", "Satu frame"), ("M", "Penanda"), ("Ctrl+T", "Tambah teks"), ("Ctrl+G", "Klip gabungan"), ("P / N", "Magnet/tempel otomatis"), ("Ctrl+I / E", "Impor/ekspor")].into_iter().enumerate() {
-                    ui.label(RichText::new(k).monospace().color(c.accent));
+                    ui.label(RichText::new(k.replace("Ctrl", crate::sistem::CTRL)).monospace().color(c.accent));
                     ui.label(t);
                     if i % 2 == 1 {
                         ui.end_row();

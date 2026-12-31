@@ -316,7 +316,8 @@ impl App {
         paint.image(tex, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         paint.rect_stroke(rect, 0, Stroke::new(1.0, c.line), StrokeKind::Outside);
         if p.clips().next().is_none() {
-            let (icon, t1, t2) = if p.media.is_empty() { (ic::FILM_STRIP, "Impor video, foto, atau musik", if self.small { "Tekan + di timeline" } else { "Tarik file ke jendela ini atau tekan Ctrl+I" }) } else { if self.small { (ic::PLUS, "Tambahkan media", "Tekan tombol + di timeline") } else { (ic::ARROW_DOWN, "Tarik media ke timeline", "atau tekan tombol + pada media") } };
+            let tekan = format!("Tarik file ke jendela ini atau tekan {}+I", crate::sistem::CTRL);
+            let (icon, t1, t2) = if p.media.is_empty() { (ic::FILM_STRIP, "Impor video, foto, atau musik", if self.small { "Tekan + di timeline" } else { tekan.as_str() }) } else { if self.small { (ic::PLUS, "Tambahkan media", "Tekan tombol + di timeline") } else { (ic::ARROW_DOWN, "Tarik media ke timeline", "atau tekan tombol + pada media") } };
             let white = Color32::from_gray(225);
             paint.text(rect.center() - vec2(0.0, 34.0), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(32.0), white);
             paint.text(rect.center() + vec2(0.0, 6.0), egui::Align2::CENTER_CENTER, t1, egui::FontId::proportional(16.0), white);

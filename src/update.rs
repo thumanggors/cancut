@@ -15,25 +15,38 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub enum Device {
     Windows,
     Android,
+    Mac,
 }
 impl Device {
-    pub const HERE: Device = if crate::sistem::PONSEL { Device::Android } else { Device::Windows };
+    pub const HERE: Device = if crate::sistem::PONSEL {
+        Device::Android
+    } else if cfg!(target_os = "macos") {
+        Device::Mac
+    } else {
+        Device::Windows
+    };
     pub fn list(self) -> &'static str {
         match self {
             Device::Windows => "pembaruan.json",
             Device::Android => "pembaruan-android.json",
+            Device::Mac => "pembaruan-macos.json",
         }
     }
     fn ext(self) -> &'static str {
         match self {
             Device::Windows => ".exe",
             Device::Android => ".apk",
+            Device::Mac => ".dmg",
         }
     }
 }
 
 /// Alamat bawaan yang tertanam di program; boleh kosong.
 pub fn default_address() -> &'static str {
+    // Belum ada rilis macOS, jadi tidak ada yang bisa dicek. Hapus begitu .dmg diterbitkan.
+    if cfg!(target_os = "macos") {
+        return "";
+    }
     include_str!("../assets/pembaruan.txt").trim()
 }
 /// Kunci publik rilis. Pasangan rahasianya hanya ada di komputer pembuat.
@@ -225,7 +238,8 @@ mod tests {
         assert_eq!(place("https://github.com/a/b/").unwrap(), web("https://github.com/a/b/releases/latest/download"));
         assert_eq!(place("https://x.id/unduh/pembaruan.json").unwrap(), web("https://x.id/unduh"));
         assert_eq!(place("https://x.id/unduh").unwrap(), web("https://x.id/unduh"));
-        assert_eq!(place("D:\\rilis\\pembaruan.json").unwrap(), Place::Folder("D:\\rilis".into()));
+        let (folder, file) = if cfg!(windows) { ("D:\\rilis", "D:\\rilis\\pembaruan.json") } else { ("/rilis", "/rilis/pembaruan.json") };
+        assert_eq!(place(file).unwrap(), Place::Folder(folder.into()));
         assert!(place("http://x.id").is_err() && place("").is_err() && place("rilis").is_err() && place("http://localhost.x.id").is_err());
         assert!(place("http://127.0.0.1:90/a").is_ok());
         assert!(newer("0.10.0", "0.9.9").unwrap() && !newer("0.2.0", "0.2.0").unwrap() && newer("1.x.0", "0.1.0").is_err() && newer("1.0", "0.1.0").is_err());

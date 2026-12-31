@@ -26,6 +26,7 @@ pub fn ffmpeg_dir() -> Option<PathBuf> {
             c.push(d);
         }
         c.extend(crate::tools::dev_vendor().map(|d| d.join("ffmpeg")));
+        c.extend(sistem::program_dirs());
         c.into_iter().find(|d| d.join(program_file("ffmpeg")).exists() && d.join(program_file("ffprobe")).exists())
     })
     .clone()

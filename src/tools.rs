@@ -19,7 +19,7 @@ pub fn find(dir: &str, file: &str) -> Option<PathBuf> {
 /// Program pendamping: di foldernya sendiri, atau di samping pustaka aplikasi (Android).
 pub fn program(dir: &str, name: &str) -> Option<PathBuf> {
     let file = crate::sistem::program_file(name);
-    find(dir, &file).or_else(|| crate::sistem::home().map(|h| h.join(file)).filter(|p| p.exists()))
+    find(dir, &file).or_else(|| crate::sistem::home().into_iter().chain(crate::sistem::program_dirs()).map(|h| h.join(&file)).find(|p| p.exists()))
 }
 
 pub struct SpeechModel {

@@ -15,6 +15,15 @@ use windows::core::{HSTRING, PWSTR};
 pub const NAMA: &str = "Windows";
 pub const PERANGKAT: &str = "komputer";
 pub const IZIN_MIK: &str = "Periksa izin mikrofon di Setelan Windows.";
+pub const BRANKAS: &str = "Windows Credential Manager";
+pub const PETUNJUK_SUARA: &str = "Suara Indonesia belum ada di Windows ini. Tambahkan lewat Setelan Windows, Waktu & bahasa, Ucapan, lalu buka ulang CanCut.";
+/// Nama tombol pintasan utama di label.
+pub const CTRL: &str = "Ctrl";
+/// Versi baru bisa dipasang sendiri, termasuk saat CanCut ditutup.
+pub const PASANG_SENDIRI: bool = true;
+/// FFmpeg di sini bisa 9.1 ke atas: menolak `-thread_queue_size`, dan penyandi AAC bawaannya bisa
+/// berputar tanpa henti.
+pub const FFMPEG_BARU: bool = false;
 
 // ---------- Proses dan file ----------
 
@@ -33,6 +42,12 @@ pub fn background(c: &mut Command) {
 }
 pub fn program_file(name: &str) -> String {
     format!("{name}.exe")
+}
+pub fn program_dirs() -> Vec<PathBuf> {
+    vec![]
+}
+pub fn cli_names(name: &str) -> Vec<String> {
+    vec![format!("{name}.exe"), format!("{name}.cmd")]
 }
 /// Folder tempat program berada.
 pub fn home() -> Option<PathBuf> {

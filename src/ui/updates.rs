@@ -2,7 +2,7 @@
 //! CanCut Windows dan HP memperbarui dirinya masing-masing dari alamat yang sama.
 use super::theme::{bold, fit, modal, pal};
 use super::{App, Msg};
-use crate::sistem::PONSEL;
+use crate::sistem::{PASANG_SENDIRI, PONSEL};
 use crate::update::{self, Device, Release, Updater, VERSION};
 use eframe::egui::{self, RichText};
 use egui_phosphor::regular as ic;
@@ -119,7 +119,7 @@ impl App {
                 self.check_update();
             }
         });
-        if ui.checkbox(&mut self.settings.auto_update, if PONSEL { "Cek dan unduh versi baru otomatis" } else { "Perbarui otomatis (dipasang saat CanCut ditutup)" }).changed() {
+        if ui.checkbox(&mut self.settings.auto_update, if !PASANG_SENDIRI { "Cek dan unduh versi baru otomatis" } else { "Perbarui otomatis (dipasang saat CanCut ditutup)" }).changed() {
             self.save_settings();
         }
         let (t, col) = match &self.updates.stage {
@@ -154,12 +154,12 @@ impl App {
                 ui.add_space(4.0);
                 egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| ui.label(&r.notes));
             }
-            if !PONSEL && self.settings.auto_update {
+            if PASANG_SENDIRI && self.settings.auto_update {
                 ui.label(RichText::new("Bila memilih Nanti, versi ini dipasang saat CanCut ditutup.").color(c.dim).small());
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                go = ui.add(egui::Button::new(bold(if PONSEL { "Pasang" } else { "Pasang dan buka ulang" }).color(c.on_accent)).fill(c.accent)).clicked();
+                go = ui.add(egui::Button::new(bold(if PONSEL { "Pasang" } else if PASANG_SENDIRI { "Pasang dan buka ulang" } else { "Buka installer" }).color(c.on_accent)).fill(c.accent)).clicked();
                 ui.button("Nanti").clicked()
             })
             .inner

@@ -337,7 +337,7 @@ impl App {
 
     fn media_tab(&mut self, ui: &mut egui::Ui, sub: usize) {
         let c = pal(ui.ctx());
-        if ui.add_sized([ui.available_width(), 34.0], egui::Button::new(bold(format!("{} Impor", ic::PLUS)).color(c.accent))).on_hover_text("Ctrl+I, atau tarik file ke jendela").clicked() {
+        if ui.add_sized([ui.available_width(), 34.0], egui::Button::new(bold(format!("{} Impor", ic::PLUS)).color(c.accent))).on_hover_text(format!("{}+I, atau tarik file ke jendela", crate::sistem::CTRL)).clicked() {
             self.pick_files();
         }
         let p = self.p.clone();

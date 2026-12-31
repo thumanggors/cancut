@@ -905,7 +905,7 @@ impl App {
             }
             i.events.len() < n
         });
-        if cut || hit(shift, Key::Delete) {
+        if cut || hit(shift, Key::Delete) || (cfg!(target_os = "macos") && hit(shift, Key::Backspace)) {
             self.delete(true);
         }
         if hit(none, Key::Delete) || hit(none, Key::Backspace) {
@@ -982,7 +982,7 @@ impl App {
                 if go(ui, "Daftar proyek", "") {
                     self.close_project();
                 }
-                if go(ui, "Impor media…", "Ctrl+I") {
+                if go(ui, "Impor media…", &format!("{}+I", sistem::CTRL)) {
                     self.pick_files();
                 }
                 if go(ui, "Impor subtitle…", "") {
@@ -991,7 +991,7 @@ impl App {
                 if go(ui, "Simpan gambar ini…", "") {
                     self.save_still();
                 }
-                if go(ui, "Ekspor video…", "Ctrl+E") {
+                if go(ui, "Ekspor video…", &format!("{}+E", sistem::CTRL)) {
                     self.open_export();
                 }
                 ui.separator();
@@ -1013,7 +1013,7 @@ impl App {
             };
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let b = egui::Button::new(bold(format!("{} Ekspor", ic::EXPORT)).color(c.on_accent)).fill(c.accent);
-                if ui.add(b).on_hover_text("Ctrl+E").clicked() {
+                if ui.add(b).on_hover_text(format!("{}+E", sistem::CTRL)).clicked() {
                     self.open_export();
                 }
                 if ui.button(ic::GEAR).on_hover_text("Pengaturan").clicked() {

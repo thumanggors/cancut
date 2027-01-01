@@ -235,6 +235,7 @@ impl App {
             Shelf::All => {
                 egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.project_list(ui));
             }
+            Shelf::Templates => self.template_shelf(ui),
             Shelf::Lab => self.lab_shelf(ui),
             Shelf::Cloud => self.cloud_shelf(ui),
             Shelf::Trash => self.trash_shelf(ui),

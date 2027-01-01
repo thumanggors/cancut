@@ -469,6 +469,9 @@ impl App {
         if item(ui, at == Shelf::Here, ic::HOUSE, "Beranda", "Rak Beranda".into()) {
             self.go(Shelf::Here);
         }
+        if item(ui, at == Shelf::Templates, ic::FILM_SLATE, "Templat", "Rak Templat".into()) {
+            self.go(Shelf::Templates);
+        }
         rule(ui, "Buat dengan AI");
         if item(ui, at == Shelf::Lab, ic::SPARKLE, "Lab AI", "Rak Lab AI".into()) {
             self.go(Shelf::Lab);
@@ -560,7 +563,7 @@ impl App {
                 self.phone_recent(ui, w);
                 ui.add_space(12.0);
 
-                let grid = ["Potong per adegan", "Retouch", "Agent AI", "Filter", "Rekam suara", "Video vertikal", "Efek", "Subtitle otomatis", "Edit lewat teks", "Hapus latar", "Teks jadi suara", "Cloud", "Transisi", "Gaya caption", "Stiker", "Kecepatan", "Lacak objek", "Terjemahan", "Contoh teks", "Musik dan efek suara", "Lirik otomatis", "Bentuk tubuh", "Ubah format", "Perkecil video"];
+                let grid = ["Templat", "Potong per adegan", "Retouch", "Agent AI", "Filter", "Rekam suara", "Video vertikal", "Efek", "Subtitle otomatis", "Edit lewat teks", "Hapus latar", "Teks jadi suara", "Cloud", "Transisi", "Gaya caption", "Stiker", "Kecepatan", "Lacak objek", "Terjemahan", "Contoh teks", "Musik dan efek suara", "Lirik otomatis", "Bentuk tubuh", "Ubah format", "Perkecil video"];
                 let one = w / 3.0;
                 for row in grid.chunks(3) {
                     let (r, _) = ui.allocate_exact_size(vec2(w, 86.0), Sense::hover());
@@ -571,6 +574,7 @@ impl App {
                             ui.painter().rect_filled(r.shrink(3.0), 12, c.raised);
                         }
                         let icon = match *name {
+                            "Templat" => ic::FILM_SLATE,
                             "Agent AI" => ic::SPARKLE,
                             "Cloud" => ic::CLOUD,
                             n => TOOLS[tool(n)].icon,
@@ -579,6 +583,7 @@ impl App {
                         centered(ui.painter(), Rect::from_min_max(pos2(r.left() + 4.0, r.top() + 49.0), r.max - vec2(4.0, 0.0)), name, heavy(12.5), c.text);
                         if resp.clicked() {
                             match *name {
+                                "Templat" => self.go(Shelf::Templates),
                                 "Agent AI" => self.go(Shelf::Lab),
                                 "Cloud" => self.go(Shelf::Cloud),
                                 n => self.start(Start::Tool(tool(n))),

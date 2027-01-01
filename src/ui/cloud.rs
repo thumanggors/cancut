@@ -21,6 +21,8 @@ pub(crate) enum Shelf {
     Here,
     /// Semua proyek (HP).
     All,
+    /// Templat gaya CapCut.
+    Templates,
     Lab,
     Cloud,
     Trash,

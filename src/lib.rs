@@ -24,6 +24,7 @@ pub mod outro;
 pub mod periksa;
 pub mod pustaka;
 pub mod takarir;
+pub mod templat;
 pub mod ubah;
 pub mod record;
 pub mod rupa;

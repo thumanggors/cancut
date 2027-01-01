@@ -1,4 +1,4 @@
-//! Ekspor: dekode sumber asli, gabung di GPU, kodekan dengan NVENC/AMF/CPU.
+//! Ekspor: dekode sumber asli, gabung di GPU, kodekan dengan NVENC/AMF/VideoToolbox/MediaCodec/CPU.
 use crate::audio::Mixer;
 use crate::compositor::{Compositor, Group, Item, Nv12, Tex, align, new_texture};
 use crate::media::{Frame, Library, Running, spawn, tail, tool, video_filter};
@@ -26,16 +26,24 @@ pub enum Codec {
 pub enum Engine {
     Nvenc,
     Amf,
+    VideoToolbox,
     MediaCodec,
     Cpu,
 }
 impl Engine {
     /// Yang mungkin ada di sistem ini.
-    pub const ALL: &[Engine] = if crate::sistem::PONSEL { &[Engine::MediaCodec, Engine::Cpu] } else { &[Engine::Nvenc, Engine::Amf, Engine::Cpu] };
+    pub const ALL: &[Engine] = if cfg!(target_os = "android") {
+        &[Engine::MediaCodec, Engine::Cpu]
+    } else if cfg!(target_os = "macos") {
+        &[Engine::VideoToolbox, Engine::Cpu]
+    } else {
+        &[Engine::Nvenc, Engine::Amf, Engine::Cpu]
+    };
     pub fn label(self) -> &'static str {
         match self {
             Engine::Nvenc => "NVIDIA (NVENC)",
             Engine::Amf => "AMD (AMF)",
+            Engine::VideoToolbox => "Apple (VideoToolbox)",
             Engine::MediaCodec => "Chip video HP",
             Engine::Cpu => "Prosesor (CPU)",
         }
@@ -46,6 +54,8 @@ impl Engine {
             (Engine::Nvenc, Codec::Hevc) => "hevc_nvenc",
             (Engine::Amf, Codec::H264) => "h264_amf",
             (Engine::Amf, Codec::Hevc) => "hevc_amf",
+            (Engine::VideoToolbox, Codec::H264) => "h264_videotoolbox",
+            (Engine::VideoToolbox, Codec::Hevc) => "hevc_videotoolbox",
             (Engine::MediaCodec, Codec::H264) => "h264_mediacodec",
             (Engine::MediaCodec, Codec::Hevc) => "hevc_mediacodec",
             (Engine::Cpu, Codec::H264) => "libx264",
@@ -584,6 +594,7 @@ fn encoder_args(e: Engine, s: &Settings) -> Vec<String> {
     let extra: &[&str] = match e {
         Engine::Nvenc => &["-preset", "p4", "-rc", "vbr", "-spatial-aq", "1", "-bf", "2"],
         Engine::Amf => &["-usage", "transcoding", "-quality", "balanced", "-rc", "vbr_peak"],
+        Engine::VideoToolbox => &["-allow_sw", "1"],
         Engine::MediaCodec => &["-bitrate_mode", "vbr"],
         Engine::Cpu if s.codec == Codec::H264 => &["-preset", if s.short > 1080 { "veryfast" } else { "fast" }],
         Engine::Cpu => &["-preset", if s.short > 1080 { "ultrafast" } else { "veryfast" }, "-x265-params", "log-level=error"],
@@ -603,8 +614,8 @@ fn encode(p: &Project, lib: &Arc<Library>, s: &Settings, e: Engine, wav: &Path, 
     let mut c = tool("ffmpeg")?;
     c.args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-video_size", &format!("{w}x{h}"), "-framerate", &s.fps.to_string()]);
     c.args(["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]);
-    // FFmpeg baru (dipakai di Android) mengatur antreannya sendiri dan menolak opsi ini.
-    let queue = |n: &'static str| if crate::sistem::PONSEL { vec![] } else { vec!["-thread_queue_size", n] };
+    // FFmpeg baru (9.x di Android/macOS Homebrew) mengatur antreannya sendiri dan menolak opsi ini.
+    let queue = |n: &'static str| if cfg!(any(target_os = "android", target_os = "macos")) { vec![] } else { vec!["-thread_queue_size", n] };
     c.args(queue("8")).args(["-i", "pipe:0"]);
     // Untuk MP4, FFmpeg memanasi chip HP dengan satu gambar lalu mengosongkannya, dan sebagian chip
     // macet sesudah itu. Aliran TS tidak butuh pemanasan; MP4-nya dirakit di `assemble`.
@@ -622,7 +633,7 @@ fn encode(p: &Project, lib: &Arc<Library>, s: &Settings, e: Engine, wav: &Path, 
     }
     c.args(["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]);
     let mp4 = |c: &mut Command| {
-        if crate::sistem::PONSEL {
+        if cfg!(any(target_os = "android", target_os = "macos")) {
             // Penyandi suara bawaan FFmpeg 9.1 berputar tanpa henti pada bunyi yang muncul dari hening.
             c.args(["-aac_coder", "fast"]);
         }

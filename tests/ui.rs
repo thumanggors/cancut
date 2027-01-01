@@ -837,7 +837,9 @@ fn contoh_efek_memakai_pohon_yang_bergerak() {
 fn pembaruan_ditawarkan_dan_bisa_ditunda() {
     let d = fresh("pembaruan");
     let data = vec![9u8; 50_000];
-    let r = cancut::update::Release { version: "9.8.7".into(), file: "CanCut-Setup-9.8.7.exe".into(), size: data.len() as u64, sha256: cancut::update::hex(&<sha2::Sha256 as sha2::Digest>::digest(&data)), notes: "- Efek baru\n- Perbaikan".into() };
+    let file = if cfg!(target_os = "macos") { "CanCut-9.8.7.dmg" } else { "CanCut-Setup-9.8.7.exe" };
+    let list = cancut::update::Device::HERE.list();
+    let r = cancut::update::Release { version: "9.8.7".into(), file: file.into(), size: data.len() as u64, sha256: cancut::update::hex(&<sha2::Sha256 as sha2::Digest>::digest(&data)), notes: "- Efek baru\n- Perbaikan".into() };
     let src = d.join("rilis");
     std::fs::create_dir_all(&src).unwrap();
     std::fs::create_dir_all(d.join("data")).unwrap();
@@ -856,12 +858,12 @@ fn pembaruan_ditawarkan_dan_bisa_ditunda() {
     // Dengan alamat: dicek dan diunduh sendiri saat dibuka.
     let set = serde_json::json!({"update_url": src.display().to_string()});
     std::fs::write(d.join("data/settings.json"), set.to_string()).unwrap();
-    std::fs::write(src.join("pembaruan.json"), "rusak").unwrap();
+    std::fs::write(src.join(list), "rusak").unwrap();
     let mut h = start(&d);
     click_part(&mut h, "Pengaturan");
     until(&mut h, "galat pembaruan", |h| h.query_by_label_contains("tidak bisa dibaca").is_some());
     shot(&mut h, "71-pembaruan-gagal");
-    std::fs::write(src.join("pembaruan.json"), cancut::update::sign(&kunci().0, &r).unwrap()).unwrap();
+    std::fs::write(src.join(list), cancut::update::sign(&kunci().0, &r).unwrap()).unwrap();
     click(&mut h, "Cek sekarang");
     until(&mut h, "unduhan", |h| h.query_by_label_contains("sudah diunduh").is_some());
     assert_eq!(std::fs::read(d.join("cache/pembaruan").join(&r.file)).unwrap(), data);

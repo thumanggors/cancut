@@ -21,7 +21,7 @@ pub fn ff(args: &[&str], out: &Path) {
         return;
     }
     let tmp = out.with_file_name(format!("tmp-{}-{}", std::process::id(), out.file_name().unwrap().to_string_lossy()));
-    let o = tool("ffmpeg").unwrap().args(["-v", "error", "-y"]).args(args).args(if cfg!(target_os = "android") && args.contains(&"aac") { &["-aac_coder", "fast"][..] } else { &[] }).arg(&tmp).output().unwrap();
+    let o = tool("ffmpeg").unwrap().args(["-v", "error", "-y"]).args(args).args(if cfg!(any(target_os = "android", target_os = "macos")) && args.contains(&"aac") { &["-aac_coder", "fast"][..] } else { &[] }).arg(&tmp).output().unwrap();
     assert!(o.status.success(), "ffmpeg: {}", String::from_utf8_lossy(&o.stderr));
     let _ = std::fs::rename(&tmp, out);
 }
@@ -106,9 +106,17 @@ pub fn speech_wav() -> std::path::PathBuf {
     // Suara dibuat oleh Windows sendiri, jadi tidak memakai rekaman siapa pun.
     let w = dir("media").join("ucapan.wav");
     if !w.exists() {
-        let s = format!("Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('{}'); $s.Speak('Hello world. This is a video editing test.'); $s.Dispose()", w.display());
-        let o = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &s]).output().unwrap();
-        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        #[cfg(windows)]
+        {
+            let s = format!("Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('{}'); $s.Speak('Hello world. This is a video editing test.'); $s.Dispose()", w.display());
+            let o = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &s]).output().unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let o = std::process::Command::new("/usr/bin/say").args(["--file-format=WAVE", "--data-format=LEI16@22050", "-o"]).arg(&w).arg("Hello world. This is a video editing test.").output().unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        }
     }
     w
 }

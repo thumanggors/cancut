@@ -15,6 +15,10 @@ use windows::core::{HSTRING, PWSTR};
 pub const NAMA: &str = "Windows";
 pub const PERANGKAT: &str = "komputer";
 pub const IZIN_MIK: &str = "Periksa izin mikrofon di Setelan Windows.";
+pub const BRANKAS: &str = "Windows Credential Manager";
+pub const PANDUAN_SUARA_ID: &str = "Suara Indonesia belum ada di Windows ini. Tambahkan lewat Setelan Windows, Waktu & bahasa, Ucapan, lalu buka ulang CanCut.";
+
+pub fn init() {}
 
 // ---------- Proses dan file ----------
 

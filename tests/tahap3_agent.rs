@@ -158,8 +158,20 @@ fn kunci_di_credential_manager() {
 fn langganan_lewat_cli_resmi() {
     // Program tiruan yang meniru keluaran `claude -p --output-format json`.
     let d = dir("cli");
-    let f = d.join("claude.cmd");
-    std::fs::write(&f, "@echo off\r\nmore > nul\r\necho {\"is_error\":false,\"result\":\"{\\\"title\\\":\\\"T\\\",\\\"script\\\":\\\"S\\\",\\\"steps\\\":[\\\"x\\\"]}\",\"usage\":{\"input_tokens\":7,\"output_tokens\":3}}\r\n").unwrap();
+    #[cfg(windows)]
+    let f = {
+        let f = d.join("claude.cmd");
+        std::fs::write(&f, "@echo off\r\nmore > nul\r\necho {\"is_error\":false,\"result\":\"{\\\"title\\\":\\\"T\\\",\\\"script\\\":\\\"S\\\",\\\"steps\\\":[\\\"x\\\"]}\",\"usage\":{\"input_tokens\":7,\"output_tokens\":3}}\r\n").unwrap();
+        f
+    };
+    #[cfg(not(windows))]
+    let f = {
+        use std::os::unix::fs::PermissionsExt;
+        let f = d.join("claude");
+        std::fs::write(&f, "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '{\"is_error\":false,\"result\":\"{\\\"title\\\":\\\"T\\\",\\\"script\\\":\\\"S\\\",\\\"steps\\\":[\\\"x\\\"]}\",\"usage\":{\"input_tokens\":7,\"output_tokens\":3}}'\n").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+        f
+    };
     unsafe { std::env::set_var("CANCUT_CLAUDE_EXE", &f) };
     unsafe { std::env::set_var("CANCUT_DATA", d.join("data")) };
     let c = Client { provider: Provider::ClaudeCli, model: String::new(), local_url: String::new() };

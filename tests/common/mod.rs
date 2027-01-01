@@ -21,7 +21,9 @@ pub fn ff(args: &[&str], out: &Path) {
         return;
     }
     let tmp = out.with_file_name(format!("tmp-{}-{}", std::process::id(), out.file_name().unwrap().to_string_lossy()));
-    let o = tool("ffmpeg").unwrap().args(["-v", "error", "-y"]).args(args).args(if cfg!(target_os = "android") && args.contains(&"aac") { &["-aac_coder", "fast"][..] } else { &[] }).arg(&tmp).output().unwrap();
+    // `-aac_coder fast`: encoder AAC native menggantung di FFmpeg 9.1
+    // bila audio diawali segmen diam panjang (mis. aevalsrc sync_clip).
+    let o = tool("ffmpeg").unwrap().args(["-v", "error", "-y"]).args(args).args(if args.contains(&"aac") { &["-aac_coder", "fast"][..] } else { &[] }).arg(&tmp).output().unwrap();
     assert!(o.status.success(), "ffmpeg: {}", String::from_utf8_lossy(&o.stderr));
     let _ = std::fs::rename(&tmp, out);
 }

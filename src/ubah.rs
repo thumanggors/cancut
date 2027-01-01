@@ -62,9 +62,8 @@ impl Format {
             Format::Wav => c.args(["-c:a", "pcm_s16le", "-f", "wav"]),
             Format::Flac => c.args(["-c:a", "flac", "-sample_fmt", "s16", "-f", "flac"]),
             _ => {
-                if crate::sistem::PONSEL {
-                    c.args(["-aac_coder", "fast"]);
-                }
+                // Penyandi AAC bawaan bisa macet (FFmpeg 9.1) bila bunyi muncul dari hening.
+                c.args(["-aac_coder", "fast"]);
                 c.args(["-c:a", "aac", "-b:a", &k, "-movflags", "+faststart", "-f", "ipod"])
             }
         };
@@ -255,8 +254,8 @@ fn once(input: &Path, m: &Media, part: &Path, log: &Path, j: &Job, total: Option
             return Ok(c);
         }
         let k = format!("{sound:.0}k");
-        // Penyandi AAC bawaan bisa macet di Android; cara cepatnya tidak.
-        if crate::sistem::PONSEL && f != Format::Webm {
+        // Penyandi AAC bawaan bisa macet (FFmpeg 9.1) bila bunyi muncul dari hening.
+        if f != Format::Webm {
             c.args(["-aac_coder", "fast"]);
         }
         match f {

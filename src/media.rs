@@ -26,6 +26,12 @@ pub fn ffmpeg_dir() -> Option<PathBuf> {
             c.push(d);
         }
         c.extend(crate::tools::dev_vendor().map(|d| d.join("ffmpeg")));
+        // Terakhir: cari di PATH (instalasi winget/scoop/choco dll.)
+        if let Ok(p) = std::env::var("PATH") {
+            for d in std::env::split_paths(&p) {
+                c.push(d);
+            }
+        }
         c.into_iter().find(|d| d.join(program_file("ffmpeg")).exists() && d.join(program_file("ffprobe")).exists())
     })
     .clone()

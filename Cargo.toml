@@ -46,6 +46,10 @@ jni = "0.22"
 libc = "0.2"
 winit = "0.30"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["x11", "wayland"] }
+libc = "0.2"
+
 [build-dependencies]
 winresource = "0.1"
 

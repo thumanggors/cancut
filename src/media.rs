@@ -26,7 +26,22 @@ pub fn ffmpeg_dir() -> Option<PathBuf> {
             c.push(d);
         }
         c.extend(crate::tools::dev_vendor().map(|d| d.join("ffmpeg")));
-        c.into_iter().find(|d| d.join(program_file("ffmpeg")).exists() && d.join(program_file("ffprobe")).exists())
+        if let Some(paths) = std::env::var_os("PATH") {
+            c.extend(std::env::split_paths(&paths));
+        }
+        let ok = |p: PathBuf| {
+            if !p.is_file() {
+                return false;
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                return p.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0);
+            }
+            #[cfg(not(unix))]
+            true
+        };
+        c.into_iter().find(|d| ok(d.join(program_file("ffmpeg"))) && ok(d.join(program_file("ffprobe"))))
     })
     .clone()
 }

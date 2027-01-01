@@ -43,25 +43,26 @@ if "--tanpa-rust" not in sys.argv:
 pustaka = ROOT / "target/hp" / TRIPLE[abi] / ("debug" if uji else "release") / "libcancut.so"
 data = pustaka.read_bytes()
 nama = rumah.name
-for t in (f"\\Users\\{nama}", f"/Users/{nama}"):
+for t in (f"\\Users\\{nama}", f"/Users/{nama}", f"/home/{nama}"):
     data = data.replace(t.encode(), (t[:-len(nama)] + "x" * len(nama)).encode())
 rapi = kerja / "libcancut.so"
 rapi.write_bytes(data)
+EXE = ".exe" if os.name == "nt" else ""
 if uji:
     from alat import NDK
-    jalan(NDK / "llvm-strip.exe", "--strip-debug", rapi)
+    jalan(NDK / f"llvm-strip{EXE}", "--strip-debug", rapi)
 
 # ---------- Java ----------
 kelas = kerja / "kelas"
 shutil.rmtree(kelas, ignore_errors=True)
 kelas.mkdir()
-jalan(jdk() / "javac.exe", "-nowarn", "-Xlint:-options", "--release", "17", "-classpath", JAR, "-encoding", "utf8", "-d", kelas, *(ROOT / "android/java").rglob("*.java"))
-jalan(jdk() / "java.exe", "-cp", BANGUN / "lib/d8.jar", "com.android.tools.r8.D8", "--release", "--min-api", API, "--lib", JAR, "--output", kerja, *kelas.rglob("*.class"))
+jalan(jdk() / f"javac{EXE}", "-nowarn", "-Xlint:-options", "--release", "17", "-classpath", JAR, "-encoding", "utf8", "-d", kelas, *(ROOT / "android/java").rglob("*.java"))
+jalan(jdk() / f"java{EXE}", "-cp", BANGUN / "lib/d8.jar", "com.android.tools.r8.D8", "--release", "--min-api", API, "--lib", JAR, "--output", kerja, *kelas.rglob("*.class"))
 
 # ---------- Isi APK ----------
 sumber, dasar = kerja / "res.zip", kerja / "dasar.apk"
-jalan(BANGUN / "aapt2.exe", "compile", "--dir", ROOT / "android/res", "-o", sumber)
-jalan(BANGUN / "aapt2.exe", "link", "-I", JAR, "--manifest", ROOT / "android/AndroidManifest.xml", "--min-sdk-version", API, "--target-sdk-version", 34,
+jalan(BANGUN / f"aapt2{EXE}", "compile", "--dir", ROOT / "android/res", "-o", sumber)
+jalan(BANGUN / f"aapt2{EXE}", "link", "-I", JAR, "--manifest", ROOT / "android/AndroidManifest.xml", "--min-sdk-version", API, "--target-sdk-version", 34,
       "--version-code", kode, "--version-name", versi, "-o", dasar, sumber)
 with zipfile.ZipFile(dasar, "a", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.write(kerja / "classes.dex", "classes.dex")
@@ -71,7 +72,7 @@ with zipfile.ZipFile(dasar, "a", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in [rapi, *sorted((ROOT / "vendor/android" / abi).glob("*.so"))]:
         z.write(f, f"lib/{abi}/{f.name}", compresslevel=1 if uji else 9)
 rata = kerja / "rata.apk"
-jalan(BANGUN / "zipalign.exe", "-f", "-P", "16", "4", dasar, rata)
+jalan(BANGUN / f"zipalign{EXE}", "-f", "-P", "16", "4", dasar, rata)
 
 # ---------- Tanda tangan APK: harus selalu sama, kalau tidak HP menolak pembaruan ----------
 toko, sandi = rahasia / "android.p12", rahasia / "android-sandi.txt"
@@ -79,12 +80,12 @@ if not toko.exists():
     if os.environ.get("CI"):
         sys.exit("Kunci APK tidak ada. Kunci baru tidak dibuat di sini: HP akan menolak pembaruannya.")
     sandi.write_text(secrets.token_urlsafe(32), encoding="ascii")
-    jalan(jdk() / "keytool.exe", "-genkeypair", "-keystore", toko, "-storetype", "PKCS12", "-storepass:file", sandi, "-alias", "cancut",
+    jalan(jdk() / f"keytool{EXE}", "-genkeypair", "-keystore", toko, "-storetype", "PKCS12", "-storepass:file", sandi, "-alias", "cancut",
           "-keyalg", "RSA", "-keysize", "3072", "-validity", "18250", "-dname", "CN=CanCut")
 apk = kerja / f"CanCut-uji-{versi}.apk" if uji else ROOT / "dist" / f"CanCut-{versi}.apk"
 apk.parent.mkdir(exist_ok=True)
-jalan(jdk() / "java.exe", "-jar", BANGUN / "lib/apksigner.jar", "sign", "--ks", toko, "--ks-pass", f"file:{sandi}", "--v4-signing-enabled", "false", "--out", apk, rata)
-jalan(jdk() / "java.exe", "-jar", BANGUN / "lib/apksigner.jar", "verify", "--min-sdk-version", API, apk)
+jalan(jdk() / f"java{EXE}", "-jar", BANGUN / "lib/apksigner.jar", "sign", "--ks", toko, "--ks-pass", f"file:{sandi}", "--v4-signing-enabled", "false", "--out", apk, rata)
+jalan(jdk() / f"java{EXE}", "-jar", BANGUN / "lib/apksigner.jar", "verify", "--min-sdk-version", API, apk)
 tujuan = kerja if uji else ROOT / "dist"
 if "--tanpa-daftar" not in sys.argv:
     jalan("cargo", "run", "-q", "--example", "rilis", "--", "tanda", rahasia / "kunci-rilis.txt", versi, apk, ROOT / "installer/catatan-rilis.txt", tujuan / "pembaruan-android.json", cwd=ROOT)

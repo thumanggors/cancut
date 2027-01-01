@@ -16,10 +16,29 @@ pub fn find(dir: &str, file: &str) -> Option<PathBuf> {
     [crate::sistem::home(), Some(crate::store::data_dir()), dev_vendor()].into_iter().flatten().map(|d| d.join(dir).join(file)).find(|p| p.exists())
 }
 
-/// Program pendamping: di foldernya sendiri, atau di samping pustaka aplikasi (Android).
+/// Program pendamping: di foldernya sendiri, di samping pustaka aplikasi (Android), atau di PATH sistem.
 pub fn program(dir: &str, name: &str) -> Option<PathBuf> {
     let file = crate::sistem::program_file(name);
-    find(dir, &file).or_else(|| crate::sistem::home().map(|h| h.join(file)).filter(|p| p.exists()))
+    find(dir, &file)
+        .or_else(|| crate::sistem::home().map(|h| h.join(&file)).filter(|p| p.exists()))
+        .or_else(|| {
+            std::env::var_os("PATH")
+                .into_iter()
+                .flat_map(|v| std::env::split_paths(&v).collect::<Vec<_>>())
+                .map(|p| p.join(&file))
+                .find(|p| {
+                    if !p.is_file() {
+                        return false;
+                    }
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        return p.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0);
+                    }
+                    #[cfg(not(unix))]
+                    true
+                })
+        })
 }
 
 pub struct SpeechModel {

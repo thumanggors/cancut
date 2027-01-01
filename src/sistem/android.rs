@@ -17,6 +17,10 @@ use winit::platform::android::activity::AndroidApp;
 pub const NAMA: &str = "Android";
 pub const PERANGKAT: &str = "HP";
 pub const IZIN_MIK: &str = "Periksa izin mikrofon CanCut di Setelan HP.";
+pub const BRANKAS: &str = "Android Keystore";
+pub const PANDUAN_SUARA_ID: &str = "Suara Indonesia belum ada di HP ini. Tambahkan lewat Setelan HP, Text-to-speech, lalu buka ulang CanCut.";
+
+pub fn init() {}
 
 // ---------- Jembatan ke Java ----------
 

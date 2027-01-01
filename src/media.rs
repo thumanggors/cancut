@@ -25,7 +25,16 @@ pub fn ffmpeg_dir() -> Option<PathBuf> {
             c.push(d.join("ffmpeg"));
             c.push(d);
         }
+        #[cfg(target_os = "macos")]
+        if let Some(d) = sistem::resources() {
+            c.push(d.join("ffmpeg"));
+            c.push(d);
+        }
         c.extend(crate::tools::dev_vendor().map(|d| d.join("ffmpeg")));
+        #[cfg(target_os = "macos")]
+        if let Some(d) = sistem::find_in_path("ffmpeg").and_then(|p| p.parent().map(Path::to_path_buf)) {
+            c.push(d);
+        }
         c.into_iter().find(|d| d.join(program_file("ffmpeg")).exists() && d.join(program_file("ffprobe")).exists())
     })
     .clone()

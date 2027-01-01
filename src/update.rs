@@ -14,19 +14,28 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Device {
     Windows,
+    Macos,
     Android,
 }
 impl Device {
-    pub const HERE: Device = if crate::sistem::PONSEL { Device::Android } else { Device::Windows };
+    pub const HERE: Device = if cfg!(target_os = "android") {
+        Device::Android
+    } else if cfg!(target_os = "macos") {
+        Device::Macos
+    } else {
+        Device::Windows
+    };
     pub fn list(self) -> &'static str {
         match self {
             Device::Windows => "pembaruan.json",
+            Device::Macos => "pembaruan-macos.json",
             Device::Android => "pembaruan-android.json",
         }
     }
     fn ext(self) -> &'static str {
         match self {
             Device::Windows => ".exe",
+            Device::Macos => ".dmg",
             Device::Android => ".apk",
         }
     }
@@ -225,7 +234,11 @@ mod tests {
         assert_eq!(place("https://github.com/a/b/").unwrap(), web("https://github.com/a/b/releases/latest/download"));
         assert_eq!(place("https://x.id/unduh/pembaruan.json").unwrap(), web("https://x.id/unduh"));
         assert_eq!(place("https://x.id/unduh").unwrap(), web("https://x.id/unduh"));
-        assert_eq!(place("D:\\rilis\\pembaruan.json").unwrap(), Place::Folder("D:\\rilis".into()));
+        if cfg!(windows) {
+            assert_eq!(place("D:\\rilis\\pembaruan.json").unwrap(), Place::Folder("D:\\rilis".into()));
+        } else {
+            assert_eq!(place("/tmp/rilis/pembaruan.json").unwrap(), Place::Folder("/tmp/rilis".into()));
+        }
         assert!(place("http://x.id").is_err() && place("").is_err() && place("rilis").is_err() && place("http://localhost.x.id").is_err());
         assert!(place("http://127.0.0.1:90/a").is_ok());
         assert!(newer("0.10.0", "0.9.9").unwrap() && !newer("0.2.0", "0.2.0").unwrap() && newer("1.x.0", "0.1.0").is_err() && newer("1.0", "0.1.0").is_err());

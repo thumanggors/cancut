@@ -11,15 +11,23 @@ pub fn dev_vendor() -> Option<PathBuf> {
     exe.ancestors().find(|d| d.join("Cargo.toml").exists() && d.join("vendor").exists()).map(|d| d.join("vendor"))
 }
 
-/// Cari di folder program, lalu folder data, lalu folder pengembangan.
+/// Cari di folder program, lalu folder resource bundel (macOS), folder data, lalu folder pengembangan.
 pub fn find(dir: &str, file: &str) -> Option<PathBuf> {
-    [crate::sistem::home(), Some(crate::store::data_dir()), dev_vendor()].into_iter().flatten().map(|d| d.join(dir).join(file)).find(|p| p.exists())
+    let mut roots = vec![crate::sistem::home(), Some(crate::store::data_dir()), dev_vendor()];
+    #[cfg(target_os = "macos")]
+    roots.insert(1, crate::sistem::resources());
+    roots.into_iter().flatten().map(|d| d.join(dir).join(file)).find(|p| p.exists())
 }
 
-/// Program pendamping: di foldernya sendiri, atau di samping pustaka aplikasi (Android).
+/// Program pendamping: di foldernya sendiri, di samping pustaka aplikasi (Android), atau di PATH (macOS).
 pub fn program(dir: &str, name: &str) -> Option<PathBuf> {
     let file = crate::sistem::program_file(name);
-    find(dir, &file).or_else(|| crate::sistem::home().map(|h| h.join(file)).filter(|p| p.exists()))
+    let found = find(dir, &file).or_else(|| crate::sistem::home().map(|h| h.join(&file)).filter(|p| p.exists()));
+    #[cfg(target_os = "macos")]
+    if found.is_none() {
+        return crate::sistem::find_in_path(&file);
+    }
+    found
 }
 
 pub struct SpeechModel {

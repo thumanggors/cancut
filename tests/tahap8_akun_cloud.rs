@@ -144,7 +144,7 @@ fn login_dengan_kode_di_hp() {
 }
 
 /// Brankas sistem hanya ada di dalam aplikasinya, jadi di emulator tes ini dilewati.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 #[test]
 fn login_bertahan_setelah_dibuka_ulang() {
     let g = Google::start();

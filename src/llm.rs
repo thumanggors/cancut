@@ -350,8 +350,15 @@ pub fn cli_path(p: Provider) -> Option<PathBuf> {
     {
         return Some(x.into());
     }
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).flat_map(|d| ["exe", "cmd"].map(|e| d.join(format!("{name}.{e}")))).find(|f| cfg!(windows) && f.is_file())
+    #[cfg(target_os = "macos")]
+    {
+        crate::sistem::find_in_path(name)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let path = std::env::var_os("PATH")?;
+        std::env::split_paths(&path).flat_map(|d| ["exe", "cmd"].map(|e| d.join(format!("{name}.{e}")))).find(|f| cfg!(windows) && f.is_file())
+    }
 }
 /// Tanya CLI-nya sendiri apakah sudah login. Hanya jawaban ya/tidak yang dipakai.
 pub fn cli_logged_in(p: Provider) -> Result<bool> {

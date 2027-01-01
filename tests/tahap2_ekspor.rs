@@ -67,6 +67,8 @@ fn ekspor_semua_mesin_dan_ukuran() {
         (1440, 60, Codec::Hevc, Engine::Nvenc, "16:9", (2560, 1440)),
         (1440, 30, Codec::H264, Engine::Amf, "16:9", (2560, 1440)),
         (1080, 60, Codec::Hevc, Engine::Amf, "9:16", (1080, 1920)),
+        (1080, 30, Codec::H264, Engine::VideoToolbox, "1:1", (1080, 1080)),
+        (1080, 60, Codec::Hevc, Engine::VideoToolbox, "16:9", (1920, 1080)),
     ] {
         if !engines(codec).contains(&engine) {
             println!("dilewati: {} tidak ada di komputer ini", engine.label());

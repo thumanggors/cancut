@@ -25,8 +25,8 @@ pub struct Preview {
     drag: Option<Drag>,
     cards: HashMap<String, Picture>,
     pub(crate) beat: Beat,
-    /// Isi gambar pratinjau terakhir yang sudah lengkap, dan kapan digambar.
-    last: Option<(Arc<Project>, Ticks, u32, u32, f64)>,
+    /// Isi gambar pratinjau terakhir yang sudah lengkap, beserta generasi pustaka media.
+    last: Option<(Arc<Project>, Ticks, u32, u32, u64)>,
     pub skop: super::skop::Skop,
 }
 /// Ketukan animasi kartu: semua kartu yang terlihat digambar ulang sekali tiap ketukan.
@@ -224,11 +224,17 @@ impl Preview {
                         if playing {
                             lib.prefetch(&m, i + 1..i + 8);
                         }
-                        lib.frame(&m, m.index(*time)).0
+                        let (mf, exact) = lib.frame(&m, m.index(*time));
+                        *waiting |= !exact;
+                        mf
                     });
                     f
                 } else {
-                    matte = l.needs_matte().then(|| a.matte.read().unwrap().clone()).flatten().and_then(|m| lib.frame(&m, 0).0);
+                    matte = l.needs_matte().then(|| a.matte.read().unwrap().clone()).flatten().and_then(|m| {
+                        let (mf, exact) = lib.frame(&m, 0);
+                        *waiting |= !exact;
+                        mf
+                    });
                     a.image.read().unwrap().clone()
                 };
                 let Some(tex) = tex else {
@@ -343,17 +349,14 @@ impl App {
             ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Pratinjau butuh GPU", egui::FontId::proportional(14.0), c.dim);
             return;
         };
-        // Selama tidak ada yang berubah, gambar yang sama dipakai lagi sebentar: panel kartu meminta layar digambar terus.
-        let now = ui.input(|i| i.time);
-        let same = pv.last.as_ref().filter(|l| !playing && Arc::ptr_eq(&l.0, &p) && (l.1, l.2, l.3) == (at, w, h) && (0.0..0.5).contains(&(now - l.4))).map(|l| l.4);
+        // Selama proyek, posisi, ukuran, dan generasi media tidak berubah, pakai hasil GPU terakhir tanpa menggambar ulang.
+        let lib_gen = self.lib.generation.load(std::sync::atomic::Ordering::Acquire);
+        let same = pv.last.as_ref().is_some_and(|l| !playing && Arc::ptr_eq(&l.0, &p) && (l.1, l.2, l.3, l.4) == (at, w, h, lib_gen));
         let (tex, waiting) = match (same, &pv.target) {
-            (Some(t), Some(target)) => {
-                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64((t + 0.5 - now).max(0.01)));
-                (target.2, false)
-            }
+            (true, Some(target)) => (target.2, false),
             _ => {
                 let r = pv.draw(&p, at, &self.lib, w, h, playing);
-                pv.last = (!r.1).then(|| (p.clone(), at, w, h, now));
+                pv.last = (!r.1).then(|| (p.clone(), at, w, h, lib_gen));
                 r
             }
         };

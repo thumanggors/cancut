@@ -443,14 +443,22 @@ pub fn spoken(text: &str, progress: f32) -> (std::ops::Range<usize>, f32) {
     (words.last().cloned().unwrap_or(0..0), 1.0)
 }
 
-/// Pelebaran bulat memakai transformasi jarak kuadrat (Felzenszwalb).
+/// Pelebaran bulat memakai transformasi jarak kuadrat (Felzenszwalb) dengan buffer pakai ulang.
 fn dilate(a: &[f32], w: usize, h: usize, r: f32) -> Vec<f32> {
+    if w == 0 || h == 0 {
+        return vec![];
+    }
     const FAR: f32 = 1e10;
     let mut d: Vec<f32> = a.iter().map(|v| if *v > 0.5 { 0.0 } else { FAR }).collect();
-    let pass = |f: &[f32]| -> Vec<f32> {
+    let max_n = w.max(h);
+    let mut v = vec![0usize; max_n];
+    let mut z = vec![0f32; max_n + 1];
+    let mut src = vec![0f32; max_n];
+    let mut dst = vec![0f32; max_n];
+    let pass = |f: &[f32], out: &mut [f32], v: &mut [usize], z: &mut [f32]| {
         let n = f.len();
-        let (mut v, mut z) = (vec![0usize; n], vec![0f32; n + 1]);
         let mut k = 0;
+        v[0] = 0;
         (z[0], z[1]) = (-FAR, FAR);
         let s = |q: usize, p: usize| ((f[q] + (q * q) as f32) - (f[p] + (p * p) as f32)) / (2.0 * (q as f32 - p as f32));
         for q in 1..n {
@@ -467,41 +475,50 @@ fn dilate(a: &[f32], w: usize, h: usize, r: f32) -> Vec<f32> {
             z[k + 1] = FAR;
         }
         let mut k = 0;
-        (0..n)
-            .map(|q| {
-                while z[k + 1] < q as f32 {
-                    k += 1;
-                }
-                let dx = q as f32 - v[k] as f32;
-                dx * dx + f[v[k]]
-            })
-            .collect()
+        for q in 0..n {
+            while z[k + 1] < q as f32 {
+                k += 1;
+            }
+            let dx = q as f32 - v[k] as f32;
+            out[q] = dx * dx + f[v[k]];
+        }
     };
     for y in 0..h {
-        let r = pass(&d[y * w..(y + 1) * w]);
-        d[y * w..(y + 1) * w].copy_from_slice(&r);
+        pass(&d[y * w..(y + 1) * w], &mut dst[..w], &mut v, &mut z);
+        d[y * w..(y + 1) * w].copy_from_slice(&dst[..w]);
     }
     for x in 0..w {
-        let c: Vec<f32> = (0..h).map(|y| d[y * w + x]).collect();
-        for (y, v) in pass(&c).into_iter().enumerate() {
-            d[y * w + x] = v;
+        for y in 0..h {
+            src[y] = d[y * w + x];
+        }
+        pass(&src[..h], &mut dst[..h], &mut v, &mut z);
+        for y in 0..h {
+            d[y * w + x] = dst[y];
         }
     }
     d.iter().zip(a).map(|(d, a)| (r + 0.5 - d.sqrt()).clamp(0.0, 1.0).max(*a)).collect()
 }
 
 fn blur(a: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
+    if w == 0 || h == 0 {
+        return vec![];
+    }
     let mut s = a.to_vec();
     let n = (2 * r + 1) as f32;
+    let mut line = vec![0f32; w.max(h)];
     for _ in 0..2 {
         for (len, count, step, stride) in [(w, h, 1, w), (h, w, w, 1)] {
             for l in 0..count {
                 let at = |i: usize| l * stride + i * step;
-                let line: Vec<f32> = (0..len).map(|i| s[at(i)]).collect();
-                let mut sum: f32 = line.iter().take(r + 1).sum();
+                for i in 0..len {
+                    line[i] = s[at(i)];
+                }
+                let mut sum: f32 = line[..len].iter().take(r + 1).sum();
                 for i in 0..len {
                     s[at(i)] = (sum / n).max(0.0);
-                    sum += line.get(i + r + 1).copied().unwrap_or(0.0) - if i >= r { line[i - r] } else { 0.0 };
+                    let add = if i + r + 1 < len { line[i + r + 1] } else { 0.0 };
+                    let sub = if i >= r { line[i - r] } else { 0.0 };
+                    sum += add - sub;
                 }
             }
         }

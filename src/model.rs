@@ -459,13 +459,11 @@ pub fn eval_keys(keys: &[Key], t: Ticks) -> Option<f32> {
     if t <= first.t {
         return Some(first.v);
     }
-    for w in keys.windows(2) {
-        if t < w[1].t {
-            let k = (t - w[0].t) as f32 / (w[1].t - w[0].t).max(1) as f32;
-            return Some(w[0].v + (w[1].v - w[0].v) * w[0].curve(k));
-        }
-    }
-    keys.last().map(|k| k.v)
+    let i = keys.partition_point(|k| k.t <= t);
+    let a = keys[i - 1];
+    let Some(b) = keys.get(i) else { return Some(a.v) };
+    let k = (t - a.t) as f32 / (b.t - a.t).max(1) as f32;
+    Some(a.v + (b.v - a.v) * a.curve(k))
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]

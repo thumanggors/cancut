@@ -183,25 +183,31 @@ fn note(o: &mut [Stereo], at: f32, dur: f32, key: f32, vol: f32, pan: f32, tone:
         Tone::Bass => &[(1.0, 0.95), (2.0, 0.35), (3.0, 0.15)],
         Tone::Sub => &[(1.0, 1.0), (2.0, 0.08)],
     };
-    // Osilator berputar jauh lebih ringan daripada menghitung sinus tiap sampel.
+    // Peluruhan multiplikatif menggantikan exp() per sampel.
     for (i, (m, a)) in partial.iter().enumerate() {
-        let w = TAU * f * m / SR;
+        let w = (TAU * f * m / SR) as f64;
         if w > 2.6 {
             continue;
         }
         let (sn, cs) = w.sin_cos();
-        let (mut x, mut y) = ((i as f32 * 1.7).cos(), (i as f32 * 1.7).sin());
+        let (mut x, mut y) = ((i as f64 * 1.7).cos(), (i as f64 * 1.7).sin());
         let speed = if hold { 0.0 } else { (1.0 + 0.55 * i as f32) / fall };
+        let decay = (-speed / SR).exp();
+        let mut env_dec = 1.0f32;
+        let inv_rise = 1.0 / (rise * SR);
+        let inv_fall = 1.0 / (fall * SR);
+        let dur_s = dur * SR;
         for k in 0..n {
             let Some(s) = o.get_mut(from + k) else { break };
-            let t = k as f32 / SR;
-            let mut e = (t / rise).min(1.0);
+            let kf = k as f32;
+            let mut e = (kf * inv_rise).min(1.0);
             if hold {
-                e *= 1.0 - ((t - dur) / fall).clamp(0.0, 1.0);
+                e *= 1.0 - ((kf - dur_s) * inv_fall).clamp(0.0, 1.0);
             } else {
-                e *= (-t * speed).exp();
+                e *= env_dec;
+                env_dec *= decay;
             }
-            let v = y * a * e;
+            let v = y as f32 * a * e;
             s[0] += v * l;
             s[1] += v * r;
             (x, y) = (x * cs - y * sn, x * sn + y * cs);

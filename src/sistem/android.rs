@@ -206,10 +206,10 @@ pub fn video_dir() -> PathBuf {
 // ---------- Huruf ----------
 
 pub fn ui_fonts() -> [Option<(Vec<u8>, f32)>; 2] {
-    // Roboto di Android baru memuat semua ketebalan dalam satu file.
+    // Roboto di Android baru memuat semua ketebalan dalam satu file; hanya baca Medium bila Regular tidak ada.
     let r = std::fs::read("/system/fonts/Roboto-Regular.ttf").ok();
-    let m = std::fs::read("/system/fonts/Roboto-Medium.ttf").ok();
-    [r.clone().map(|b| (b, 400.0)), r.or(m).map(|b| (b, 600.0))]
+    let bold = r.clone().or_else(|| std::fs::read("/system/fonts/Roboto-Medium.ttf").ok());
+    [r.map(|b| (b, 400.0)), bold.map(|b| (b, 600.0))]
 }
 pub fn load_fonts(db: &mut cosmic_text::fontdb::Database) {
     db.load_fonts_dir("/system/fonts");

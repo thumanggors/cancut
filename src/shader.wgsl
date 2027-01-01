@@ -188,25 +188,28 @@ fn soft(q: vec2f, foot: vec2f, n: i32) -> vec4f {
   var c = q;
   var gain = 1.0;
   let sz = size();
-  for (var i = 0; i < 5; i++) {
-    let k = i32(u.fx[i].x);
-    let a = u.fx[i].y;
-    if (a <= 0.0) { continue; }
-    let t = u.fx[i].w * u.fx[i].z;
+  if (u.fx[0].x > 0.0) {
+    for (var i = 0; i < 5; i++) {
+      let k = i32(u.fx[i].x);
+      if (k == 0) { break; }
+      let a = u.fx[i].y;
+      if (a <= 0.0) { continue; }
+      let t = u.fx[i].w * u.fx[i].z;
 //#jenis
-    switch (k) {
-      case 1: { m = 1; cnt = 56; r = pow(a, 1.5) * 0.1; }
-      case 2, 27: { m = k; cnt = 32; r = a * 0.3; }
-      case 3: { m = 3; cnt = 32; r = a * 0.45; }
-      case 28: { m = 28; cnt = 36; r = a * 0.7; }
-      case 29: { m = 1; cnt = 48; r = 0.0005 + a * 0.05 * smoothstep(0.08, 0.42, abs(q.y - 0.52)); }
-      case 30: { m = 1; cnt = 48; r = 0.0005 + a * 0.06 * smoothstep(0.2, 0.62, length(q - 0.5)); }
-      case 31: { m = 1; cnt = 48; r = 0.0005 + a * 0.05 * (0.15 + 0.85 * pow(0.5 + 0.5 * cos(t * 2.4), 2.0)); }
-      case 66: { if (any(q < vec2f(0.0)) || any(q > vec2f(1.0))) { m = 1; cnt = 56; r = 0.07; c = uv0; gain = 0.75; } }
-      case 89, 102: { return paint2(k, a, q, foot); }
-      default: {}
+      switch (k) {
+        case 1: { m = 1; cnt = 56; r = pow(a, 1.5) * 0.1; }
+        case 2, 27: { m = k; cnt = 32; r = a * 0.3; }
+        case 3: { m = 3; cnt = 32; r = a * 0.45; }
+        case 28: { m = 28; cnt = 36; r = a * 0.7; }
+        case 29: { m = 1; cnt = 48; r = 0.0005 + a * 0.05 * smoothstep(0.08, 0.42, abs(q.y - 0.52)); }
+        case 30: { m = 1; cnt = 48; r = 0.0005 + a * 0.06 * smoothstep(0.2, 0.62, length(q - 0.5)); }
+        case 31: { m = 1; cnt = 48; r = 0.0005 + a * 0.05 * (0.15 + 0.85 * pow(0.5 + 0.5 * cos(t * 2.4), 2.0)); }
+        case 66: { if (any(q < vec2f(0.0)) || any(q > vec2f(1.0))) { m = 1; cnt = 56; r = 0.07; c = uv0; gain = 0.75; } }
+        case 89, 102: { return paint2(k, a, q, foot); }
+        default: {}
+      }
+      if (m > 0) { break; }
     }
-    if (m > 0) { break; }
   }
   var taps = n;
   if (m > 0) { taps = min(n, 2); }
@@ -238,10 +241,12 @@ fn soft(q: vec2f, foot: vec2f, n: i32) -> vec4f {
 
 /// Efek yang menggeser gambar.
 fn distort(q0: vec2f) -> vec2f {
+  if (u.fx[0].x <= 0.0) { return q0; }
   var q = q0;
   let sz = size();
   for (var i = 0; i < 5; i++) {
     let k = i32(u.fx[i].x);
+    if (k == 0) { break; }
     let a = u.fx[i].y;
     let t = u.fx[i].w * u.fx[i].z;
 //#jenis

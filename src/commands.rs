@@ -1934,12 +1934,14 @@ fn run(p: &mut Project, cmd: &Command, sv: &dyn Services) -> Result<Value> {
         Batch { commands, atomic, .. } => {
             let mut out = vec![];
             for c in commands {
-                let backup = p.clone();
+                let backup = (!*atomic).then(|| p.clone());
                 match run(p, c, sv) {
                     Ok(v) => out.push(json!({"ok": true, "result": v})),
                     Err(e) if *atomic => return Err(e),
                     Err(e) => {
-                        *p = backup;
+                        if let Some(b) = backup {
+                            *p = b;
+                        }
                         out.push(json!({"ok": false, "error": e.to_string()}));
                     }
                 }

@@ -231,50 +231,65 @@ impl Speed {
     /// Waktu timeline (tick) untuk mencapai offset sumber `s` dari panjang `len`.
     pub fn time_at(&self, s: f64, len: f64) -> f64 {
         match self {
-            Speed::Constant(v) => s / v,
+            Speed::Constant(v) => {
+                let v = if v.is_finite() && *v > 0.0 { *v } else { 1.0 };
+                s / v
+            }
             Speed::Ramp(pts) => {
                 if len <= 0.0 {
                     return 0.0;
                 }
+                if pts.is_empty() {
+                    return s;
+                }
                 if s < 0.0 {
-                    return s / pts[0].v;
+                    let v0 = if pts[0].v.is_finite() && pts[0].v > 0.0 { pts[0].v } else { 1.0 };
+                    return s / v0;
                 }
                 let mut t = 0.0;
                 for w in pts.windows(2) {
                     let (a, b) = (w[0].p * len, w[1].p * len);
                     if s <= b {
                         let k = (s - a) / (b - a).max(1e-9);
-                        return t + Self::seg_time(s - a, w[0].v, w[0].v + (w[1].v - w[0].v) * k);
+                        return t + Self::seg_time(s - a, w[0].v.max(MIN_SPEED), (w[0].v + (w[1].v - w[0].v) * k).max(MIN_SPEED));
                     }
-                    t += Self::seg_time(b - a, w[0].v, w[1].v);
+                    t += Self::seg_time(b - a, w[0].v.max(MIN_SPEED), w[1].v.max(MIN_SPEED));
                 }
-                t + (s - len) / pts[pts.len() - 1].v
+                let vl = pts[pts.len() - 1].v.max(MIN_SPEED);
+                t + (s - len) / vl
             }
         }
     }
     /// Kebalikan dari `time_at`: offset sumber pada waktu timeline `t`.
     pub fn src_at(&self, t: f64, len: f64) -> f64 {
         match self {
-            Speed::Constant(v) => t * v,
+            Speed::Constant(v) => {
+                let v = if v.is_finite() && *v > 0.0 { *v } else { 1.0 };
+                t * v
+            }
             Speed::Ramp(pts) => {
                 if len <= 0.0 {
                     return 0.0;
                 }
+                if pts.is_empty() {
+                    return t;
+                }
                 if t < 0.0 {
-                    return t * pts[0].v;
+                    return t * pts[0].v.max(MIN_SPEED);
                 }
                 let mut acc = 0.0;
                 for w in pts.windows(2) {
                     let (a, l) = (w[0].p * len, (w[1].p - w[0].p) * len);
-                    let d = Self::seg_time(l, w[0].v, w[1].v);
+                    let (v0, v1) = (w[0].v.max(MIN_SPEED), w[1].v.max(MIN_SPEED));
+                    let d = Self::seg_time(l, v0, v1);
                     if t <= acc + d {
                         let u = t - acc;
-                        let k = (w[1].v - w[0].v) / l.max(1e-9);
-                        return a + if k.abs() < 1e-12 { w[0].v * u } else { w[0].v * ((k * u).exp() - 1.0) / k };
+                        let k = (v1 - v0) / l.max(1e-9);
+                        return a + if k.abs() < 1e-12 { v0 * u } else { v0 * ((k * u).exp() - 1.0) / k };
                     }
                     acc += d;
                 }
-                len + (t - acc) * pts[pts.len() - 1].v
+                len + (t - acc) * pts[pts.len() - 1].v.max(MIN_SPEED)
             }
         }
     }

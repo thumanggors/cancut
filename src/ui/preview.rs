@@ -72,6 +72,9 @@ impl Preview {
         super::pohon::trees();
         Preview { comp, rs: rs.clone(), text: TextRenderer::new(), looks: Default::default(), rupa: Default::default(), target: None, boxes: vec![], drag: None, cards: HashMap::new(), beat: Default::default(), last: None, skop: Default::default() }
     }
+    pub(crate) fn clear_drag(&mut self) {
+        self.drag = None;
+    }
     pub(crate) fn ready(&self) -> bool {
         self.comp.ready() && super::pohon::trees().is_some()
     }

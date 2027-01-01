@@ -101,7 +101,7 @@ impl App {
     pub(crate) fn freeze(&mut self, clip: u64) {
         let Some((_, m)) = self.origin(clip) else { return };
         let c = self.p.clip(clip).unwrap();
-        let at = self.playhead.clamp(c.start, c.end() - 1);
+        let at = self.playhead.clamp(c.start, (c.end() - 1).max(c.start));
         let (src, dir) = (c.source_time(at).clamp(0, (m.duration - 1).max(0)), self.made_dir());
         self.background(format!("Mengambil gambar dari {}", m.name), move |_, _| derive::freeze(&dir, &m, src), move |r| Msg::Frozen { clip, at, r });
     }

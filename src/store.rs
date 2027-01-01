@@ -28,20 +28,50 @@ pub fn new_id() -> String {
     format!("{t:x}-{:x}-{:x}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
 }
 
+/// Validasi ID proyek agar aman dipakai sebagai nama berkas (mencegah path traversal).
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 96 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 /// Tulis ke file sementara lalu ganti nama, supaya file lama tidak pernah rusak setengah jalan.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
-    let tmp = path.with_extension("tmp");
-    let mut f = File::create(&tmp).with_context(|| format!("Tidak bisa menulis {}", tmp.display()))?;
-    f.write_all(data)?;
-    f.sync_all()?;
-    drop(f);
-    std::fs::rename(&tmp, path)?;
-    Ok(())
+    let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("cancut");
+    let tmp = path.with_file_name(format!(".{fname}.{}.tmp", new_id()));
+    let res = (|| -> Result<()> {
+        let mut f = File::create(&tmp).with_context(|| format!("Tidak bisa menulis {}", tmp.display()))?;
+        f.write_all(data)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    res
 }
 
 pub fn load_file(p: &Path) -> Result<Project> {
     let b = std::fs::read(p).with_context(|| format!("Tidak bisa membuka {}", p.display()))?;
-    serde_json::from_slice(&b).context("File proyek rusak atau bukan proyek CanCut")
+    let mut proj: Project = serde_json::from_slice(&b).context("File proyek rusak atau bukan proyek CanCut")?;
+    if !valid_id(&proj.id) {
+        anyhow::bail!("ID proyek tidak valid");
+    }
+    // Rapikan nilai kecepatan/crop/warna yang mungkin rusak di file JSON lama/eksternal.
+    fn sanitize_tracks(tracks: &mut [crate::model::Track]) {
+        for t in tracks {
+            for c in &mut t.clips {
+                c.speed = c.speed.sanitized();
+                c.crop = c.crop.sanitized();
+                c.color = c.color.sanitized();
+                if let crate::model::Content::Group(inner) = &mut c.content {
+                    sanitize_tracks(inner);
+                }
+            }
+        }
+    }
+    sanitize_tracks(&mut proj.tracks);
+    Ok(proj)
 }
 
 #[derive(Clone, Debug)]
@@ -327,10 +357,12 @@ impl Drop for Store {
 
 /// Gambar kecil proyek untuk beranda.
 pub fn cover_path(dir: &Path, id: &str) -> PathBuf {
-    dir.join("sampul").join(format!("{id}.jpg"))
+    let safe = if valid_id(id) { id } else { "_invalid_" };
+    dir.join("sampul").join(format!("{safe}.jpg"))
 }
 pub fn project_path(dir: &Path, id: &str) -> PathBuf {
-    dir.join("projects").join(format!("{id}.json"))
+    let safe = if valid_id(id) { id } else { "_invalid_" };
+    dir.join("projects").join(format!("{safe}.json"))
 }
 fn archive(dir: &Path, id: &str) -> Result<()> {
     let src = project_path(dir, id);

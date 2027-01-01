@@ -196,10 +196,14 @@ impl Mix {
                     if c.fade_out > 0 {
                         gain *= ((c.end() - t) as f32 / c.fade_out as f32).clamp(0.0, 1.0);
                     }
-                    if let Some((x, y)) = p.cross_in {
+                    if let Some((x, y)) = p.cross_in
+                        && y > x
+                    {
                         gain *= (((t - x) as f32 / (y - x) as f32).clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).sin();
                     }
-                    if let Some((x, y)) = p.cross_out {
+                    if let Some((x, y)) = p.cross_out
+                        && y > x
+                    {
                         gain *= (((t - x) as f32 / (y - x) as f32).clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).cos();
                     }
                 }
@@ -226,6 +230,9 @@ impl Mix {
 
 /// Batas halus supaya campuran keras tidak pecah.
 fn limit(v: f32) -> f32 {
+    if !v.is_finite() {
+        return 0.0;
+    }
     const K: f32 = 0.9;
     let a = v.abs();
     if a <= K { v } else { v.signum() * (K + (1.0 - K) * ((a - K) / (1.0 - K)).tanh()) }

@@ -423,7 +423,7 @@ fn blend1(b: f32, s: f32, k: i32) -> f32 {
   switch (k) {
     case 1: { return min(b, s); }
     case 2: { return b * s; }
-    case 3: { if (s <= 0.0) { return 0.0; } return 1.0 - min(1.0, (1.0 - b) / s); }
+    case 3: { if (b >= 1.0) { return 1.0; } if (s <= 0.0) { return 0.0; } return 1.0 - min(1.0, (1.0 - b) / s); }
     case 4: { return max(b, s); }
     case 5: { return b + s - b * s; }
     case 6: { return min(b + s, 1.0); }
@@ -658,7 +658,8 @@ fn blend1(b: f32, s: f32, k: i32) -> f32 {
     let g = vec2f(luma(pick(q + vec2f(e.x, 0.0)).rgb) - luma(pick(q - vec2f(e.x, 0.0)).rgb), luma(pick(q + vec2f(0.0, e.y)).rgb) - luma(pick(q - vec2f(0.0, e.y)).rgb));
     let n = normalize(vec3f(g * -1.6, 1.0));
     let face = max(dot(n, normalize(vec3f(-d, 0.45))), 0.0);
-    let fall = exp(-dot(d, d) / (2.0 * u.lamp.w * u.lamp.w));
+    let rw = max(u.lamp.w, 0.001);
+    let fall = exp(-dot(d, d) / (2.0 * rw * rw));
     c *= 1.0 - 0.75 * u.lamp2.w * (1.0 - fall);
     let l = u.lamp2.rgb * u.lamp.z * fall * (0.25 + 0.95 * face);
     c = c * (1.0 + 0.95 * l) + l * 0.13;
@@ -681,7 +682,7 @@ fn blend1(b: f32, s: f32, k: i32) -> f32 {
 //#akhir
 //#bila FX
   if (u.fx[0].x > 0.0) {
-    let r = stylize(c, a, v.uv, foot);
+    let r = stylize(c, a, dq, foot);
     c = r.rgb;
     a = r.a;
   }
@@ -765,8 +766,10 @@ fn blend1(b: f32, s: f32, k: i32) -> f32 {
 //#bila BENTUK
   let bm = i32(u.ext.x);
   if (bm > 0) {
-    let b = textureSampleLevel(back, samp, v.canvas, 0.0).rgb;
-    c = vec3f(blend1(b.r, c.r, bm), blend1(b.g, c.g, bm), blend1(b.b, c.b, bm));
+    let bs = textureSampleLevel(back, samp, v.canvas, 0.0);
+    let b = bs.rgb / max(bs.a, 0.0001);
+    let blended = vec3f(blend1(b.r, c.r, bm), blend1(b.g, c.g, bm), blend1(b.b, c.b, bm));
+    c = mix(c, blended, bs.a);
   }
 //#akhir
   return vec4f(c * a, a);

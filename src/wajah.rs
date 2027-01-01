@@ -121,6 +121,9 @@ impl Finder {
     }
     /// Kotak wajah dan kedua matanya dalam piksel gambar, yang paling yakin lebih dulu.
     fn detect(&self, f: &Frame) -> Result<Vec<([f32; 4], [[f32; 2]; 2])>> {
+        if f.w == 0 || f.h == 0 {
+            return Ok(vec![]);
+        }
         let (w, h) = self.size;
         let k = (w as f32 / f.w as f32).min(h as f32 / f.h as f32);
         let mut t = Tensor::zero::<f32>(&[1, 3, h, w])?;

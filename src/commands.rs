@@ -1383,7 +1383,12 @@ fn run(p: &mut Project, cmd: &Command, sv: &dyn Services) -> Result<Value> {
                             let by = l.duration();
                             shift_keys(&mut c, by);
                             for (k, v) in c.keys {
-                                l.keys.entry(k).or_default().extend(v);
+                                let dst = l.keys.entry(k).or_default();
+                                // Pertahankan keyframe kiri sebelum titik sambung, kanan sesudahnya, lalu urutkan & rapikan.
+                                dst.retain(|x| x.t < by);
+                                dst.extend(v.into_iter().filter(|x| x.t >= by));
+                                dst.sort_by_key(|x| x.t);
+                                dst.dedup_by_key(|x| x.t);
                             }
                             l.src_out = c.src_out;
                             (l.fade_out, l.video_fade_out, l.anim_out) = (c.fade_out, c.video_fade_out, c.anim_out);

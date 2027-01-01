@@ -326,7 +326,7 @@ impl Reel {
         let Ok(b) = std::fs::read(self.idx()).or_else(|_| std::fs::read(self.path.with_extension("idx"))) else { return false };
         let v: Vec<u64> = b.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
         let len = std::fs::metadata(&self.path).map_or(0, |m| m.len());
-        if v.len() < 2 || v.last() != Some(&len) {
+        if v.len() < 2 || v.last() != Some(&len) || !v.windows(2).all(|w| w[0] <= w[1]) {
             return false;
         }
         *self.offsets.write().unwrap() = v;
@@ -364,6 +364,9 @@ impl Reel {
             let _ = self.file.set(File::open(&self.path)?);
         }
         let f = self.file.get().unwrap();
+        if b < a {
+            bail!("indeks cache rusak");
+        }
         let mut v = vec![0u8; (b - a) as usize];
         let mut n = 0;
         while n < v.len() {
@@ -922,10 +925,11 @@ impl LibServices {
     pub fn picture(&self, m: &Media, t: Ticks) -> Result<Arc<Frame>> {
         let a = self.0.asset(m);
         if let Some(r) = &a.proxy {
-            if r.is_empty() {
+            let len = r.len();
+            if len == 0 {
                 bail!("{} masih disiapkan, coba lagi sebentar", m.name);
             }
-            return Ok(Arc::new(r.decode(r.index(t).min(r.len() - 1))?));
+            return Ok(Arc::new(r.decode(r.index(t).min(len - 1))?));
         }
         a.image.read().unwrap().clone().ok_or_else(|| anyhow!("{} masih disiapkan, coba lagi sebentar", m.name))
     }

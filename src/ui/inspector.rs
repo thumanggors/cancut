@@ -110,6 +110,10 @@ impl App {
         if t.kind != TrackKind::Audio {
             v.push((Side::Effects, "Efek"));
         }
+        if v.is_empty() {
+            ui.label(RichText::new("Media klip ini tidak tersedia").color(c.dim));
+            return;
+        }
         if !v.iter().any(|x| x.0 == self.side) {
             self.side = v[0].0;
         }

@@ -106,7 +106,9 @@ fn place(address: &str) -> Result<Place> {
         ensure!(p.is_absolute(), "Alamat pembaruan harus berupa https://… atau folder lengkap");
         return Ok(Place::Folder(if low.ends_with(".json") { p.parent().unwrap_or(&p).into() } else { p }));
     }
-    let host = low.split('/').nth(2).unwrap_or("").split(':').next().unwrap_or("");
+    let authority = low.split('/').nth(2).unwrap_or("");
+    ensure!(!authority.contains('@'), "Alamat pembaruan tidak boleh memuat info pengguna");
+    let host = authority.split(':').next().unwrap_or("");
     ensure!(low.starts_with("https://") || host == "127.0.0.1" || host == "localhost", "Alamat pembaruan harus memakai https://");
     // Halaman proyek GitHub: ambil rilis terbarunya.
     let parts: Vec<&str> = a.split('/').collect();
@@ -227,6 +229,7 @@ mod tests {
         assert_eq!(place("https://x.id/unduh").unwrap(), web("https://x.id/unduh"));
         assert_eq!(place("D:\\rilis\\pembaruan.json").unwrap(), Place::Folder("D:\\rilis".into()));
         assert!(place("http://x.id").is_err() && place("").is_err() && place("rilis").is_err() && place("http://localhost.x.id").is_err());
+        assert!(place("http://localhost:80@evil.com/pembaruan.json").is_err());
         assert!(place("http://127.0.0.1:90/a").is_ok());
         assert!(newer("0.10.0", "0.9.9").unwrap() && !newer("0.2.0", "0.2.0").unwrap() && newer("1.x.0", "0.1.0").is_err() && newer("1.0", "0.1.0").is_err());
         assert_eq!(release_key().len(), 32);

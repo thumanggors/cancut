@@ -250,9 +250,9 @@ pub fn save_as(name: &str, _: &str, _: &str, _: Option<&Path>) -> Option<PathBuf
 }
 /// Pindahkan ke galeri atau folder Download supaya terlihat di aplikasi lain.
 pub fn publish(p: &Path) -> Result<String> {
-    let r = minta("simpan", &p.to_string_lossy(), "");
+    let r = minta("simpan", &p.to_string_lossy(), "")?;
     let _ = std::fs::remove_file(p);
-    r
+    Ok(r)
 }
 pub fn reveal(p: &str) {
     if let Err(e) = minta("buka", p, "") {
@@ -295,9 +295,12 @@ pub fn microphone() -> bool {
 pub fn busy(on: bool) {
     // Ekspor dan cloud bisa berjalan bersamaan: dilepas setelah keduanya selesai.
     static N: Mutex<i32> = Mutex::new(0);
-    let mut n = N.lock().unwrap();
-    *n = (*n + if on { 1 } else { -1 }).max(0);
-    if *n == on as i32 {
+    let notify = {
+        let mut n = N.lock().unwrap();
+        *n = (*n + if on { 1 } else { -1 }).max(0);
+        *n == on as i32
+    };
+    if notify {
         let _ = minta("sibuk", if on { "1" } else { "" }, "");
     }
 }
@@ -404,9 +407,13 @@ pub fn voices() -> Vec<VoiceInfo> {
         .collect()
 }
 pub fn speak(out: &Path, text: &str, voice: &str, rate: f32) -> Result<()> {
-    let tmp = out.with_extension("tmp");
-    minta("ucap", &format!("{}\n{voice}\n{rate}", tmp.display()), text)?;
-    if tmp.metadata().map_or(0, |m| m.len()) < 1000 {
+    let tmp = out.with_file_name(format!(".tts-{}.tmp", crate::store::new_id()));
+    let clean_voice = voice.replace(['\r', '\n'], "");
+    let rate = if rate.is_finite() { rate.clamp(0.5, 3.0) } else { 1.0 };
+    let res = minta("ucap", &format!("{}\n{clean_voice}\n{rate}", tmp.display()), text);
+    if res.is_err() || tmp.metadata().map_or(0, |m| m.len()) < 1000 {
+        let _ = std::fs::remove_file(&tmp);
+        res?;
         bail!("Suara ini tidak menghasilkan ucapan. Coba suara lain.");
     }
     std::fs::rename(&tmp, out)?;

@@ -203,13 +203,19 @@ public class Utama extends NativeActivity {
                 case "bagikan":
                     return u.tampilkan(a, true, b);
                 case "jelajah":
+                    if (!(a.startsWith("https://") || a.startsWith("http://"))) {
+                        return "!Alamat tidak valid";
+                    }
                     u.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(a)).addCategory(Intent.CATEGORY_BROWSABLE));
                     return "";
                 case "papan":
                     u.runOnUiThread(() -> u.papan.tampil(!a.isEmpty()));
                     return "";
                 case "salin":
-                    u.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("CanCut", a));
+                    u.runOnUiThread(() -> {
+                        ClipboardManager cm = u.getSystemService(ClipboardManager.class);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("CanCut", a));
+                    });
                     return "";
                 case "tempel":
                     // Hanya diminta setelah pengguna mengetuk Tempel.
@@ -441,7 +447,10 @@ public class Utama extends NativeActivity {
                 t.delete();
                 throw e;
             }
-            t.renameTo(f);
+            if (!t.renameTo(f)) {
+                t.delete();
+                throw new Exception("Gagal menyimpan salinan media");
+            }
         }
         return f.getPath();
     }
@@ -815,7 +824,11 @@ public class Utama extends NativeActivity {
     private String daftarSuara() throws Exception {
         StringBuilder s = new StringBuilder();
         String sini = Locale.getDefault().getLanguage();
-        for (Voice v : tts().getVoices()) {
+        java.util.Set<Voice> voices = tts().getVoices();
+        if (voices == null) {
+            return "";
+        }
+        for (Voice v : voices) {
             String b = v.getLocale().getLanguage();
             boolean pas = b.equals("id") || b.equals("in") || b.equals("en") || b.equals("jv") || b.equals("su") || b.equals("ms") || b.equals(sini);
             if (pas && !v.isNetworkConnectionRequired() && !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
@@ -825,32 +838,46 @@ public class Utama extends NativeActivity {
         return s.toString();
     }
 
-    private String ucap(String[] a, String teks) throws Exception {
+    private synchronized String ucap(String[] a, String teks) throws Exception {
+        if (a.length < 3) {
+            return "!Parameter suara tidak lengkap";
+        }
         TextToSpeech t = tts();
-        for (Voice v : t.getVoices()) {
-            if (v.getName().equals(a[1])) {
-                t.setVoice(v);
+        java.util.Set<Voice> voices = t.getVoices();
+        if (voices != null) {
+            for (Voice v : voices) {
+                if (v.getName().equals(a[1])) {
+                    t.setVoice(v);
+                }
             }
         }
         t.setSpeechRate(Float.parseFloat(a[2]));
         CountDownLatch l = new CountDownLatch(1);
         boolean[] ok = {false};
+        String uid = "ucap-" + System.nanoTime();
         t.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override
             public void onStart(String id) {}
 
             @Override
             public void onDone(String id) {
-                ok[0] = true;
-                l.countDown();
+                if (uid.equals(id)) {
+                    ok[0] = true;
+                    l.countDown();
+                }
             }
 
             @Override
             public void onError(String id) {
-                l.countDown();
+                if (uid.equals(id)) {
+                    l.countDown();
+                }
             }
         });
-        t.synthesizeToFile(teks, null, new File(a[0]), "ucap");
+        int status = t.synthesizeToFile(teks, null, new File(a[0]), uid);
+        if (status != TextToSpeech.SUCCESS) {
+            return "!Suara HP menolak permintaan ini";
+        }
         return l.await(120, TimeUnit.SECONDS) && ok[0] ? "" : "!Suara HP tidak bisa dipakai";
     }
 

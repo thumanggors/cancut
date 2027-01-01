@@ -183,14 +183,14 @@ fn note(o: &mut [Stereo], at: f32, dur: f32, key: f32, vol: f32, pan: f32, tone:
         Tone::Bass => &[(1.0, 0.95), (2.0, 0.35), (3.0, 0.15)],
         Tone::Sub => &[(1.0, 1.0), (2.0, 0.08)],
     };
-    // Osilator berputar jauh lebih ringan daripada menghitung sinus tiap sampel.
+    // Osilator berputar f64 mencegah drift amplitudo pada nada panjang.
     for (i, (m, a)) in partial.iter().enumerate() {
-        let w = TAU * f * m / SR;
+        let w = (TAU * f * m / SR) as f64;
         if w > 2.6 {
             continue;
         }
         let (sn, cs) = w.sin_cos();
-        let (mut x, mut y) = ((i as f32 * 1.7).cos(), (i as f32 * 1.7).sin());
+        let (mut x, mut y) = ((i as f64 * 1.7).cos(), (i as f64 * 1.7).sin());
         let speed = if hold { 0.0 } else { (1.0 + 0.55 * i as f32) / fall };
         for k in 0..n {
             let Some(s) = o.get_mut(from + k) else { break };
@@ -201,7 +201,7 @@ fn note(o: &mut [Stereo], at: f32, dur: f32, key: f32, vol: f32, pan: f32, tone:
             } else {
                 e *= (-t * speed).exp();
             }
-            let v = y * a * e;
+            let v = y as f32 * a * e;
             s[0] += v * l;
             s[1] += v * r;
             (x, y) = (x * cs - y * sn, x * sn + y * cs);
@@ -600,7 +600,7 @@ fn event(o: &mut [Stereo], &(at, dur, w, f0, f1, vol, rise, fall): &Ev, shift: f
             Square => [if p < 0.5 { 0.7 } else { -0.7 }; 2],
             Saw => [2.0 * p - 1.0; 2],
             Noise => {
-                let g = 2.0 * (std::f32::consts::PI * f.min(11_000.0) / SR).sin();
+                let g = 2.0 * (std::f32::consts::PI * f.min(10_000.0) / SR).sin();
                 std::array::from_fn(|c| {
                     let b = &mut z[c];
                     b[0] += g * b[1];

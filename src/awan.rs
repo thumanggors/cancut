@@ -111,9 +111,23 @@ fn local_hash(p: &Project) -> Result<String> {
 fn mtime(m: &std::fs::Metadata) -> u64 {
     m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs())
 }
-/// Semua lokasi file yang dipakai proyek: media dan LUT.
+/// Semua lokasi file yang dipakai proyek: media dan LUT (termasuk di dalam klip gabungan).
 fn paths(p: &mut Project) -> impl Iterator<Item = &mut String> {
-    p.media.iter_mut().map(|m| &mut m.path).chain(p.tracks.iter_mut().flat_map(|t| &mut t.clips).filter_map(|c| c.lut.as_mut()).map(|l| &mut l.path))
+    fn walk<'a>(tracks: &'a mut [crate::model::Track], out: &mut Vec<&'a mut String>) {
+        for t in tracks {
+            for c in &mut t.clips {
+                if let Some(l) = &mut c.lut {
+                    out.push(&mut l.path);
+                }
+                if let crate::model::Content::Group(inner) = &mut c.content {
+                    walk(inner, out);
+                }
+            }
+        }
+    }
+    let mut out: Vec<&mut String> = p.media.iter_mut().map(|m| &mut m.path).collect();
+    walk(&mut p.tracks, &mut out);
+    out.into_iter()
 }
 fn base(p: &str) -> &str {
     p.rsplit(['/', '\\']).next().unwrap_or(p)

@@ -251,7 +251,9 @@ pub fn save_as(name: &str, _: &str, _: &str, _: Option<&Path>) -> Option<PathBuf
 /// Pindahkan ke galeri atau folder Download supaya terlihat di aplikasi lain.
 pub fn publish(p: &Path) -> Result<String> {
     let r = minta("simpan", &p.to_string_lossy(), "");
-    let _ = std::fs::remove_file(p);
+    if r.is_ok() {
+        let _ = std::fs::remove_file(p);
+    }
     r
 }
 pub fn reveal(p: &str) {

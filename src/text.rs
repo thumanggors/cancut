@@ -81,6 +81,42 @@ impl TextRenderer {
         v.dedup();
         v
     }
+    /// Ukur lebar dan tinggi kotak teks (piksel) pada kanvas `cw`x`ch` tanpa merasterisasi piksel.
+    pub fn measure(&mut self, s: &TextStyle, cw: u32, ch: u32) -> (f32, f32) {
+        self.refresh();
+        let em = (s.size * cw.min(ch) as f32).clamp(4.0, 1200.0);
+        let maxw = (cw as f32 * 0.9).min(8000.0);
+        let mut b = Buffer::new(&mut self.fonts, Metrics::new(em, em * 1.25));
+        b.set_size(Some(maxw), None);
+        let attrs = Attrs::new()
+            .family(Family::Name(crate::sistem::font(&s.font)))
+            .weight(if s.bold { Weight::BOLD } else { Weight::NORMAL })
+            .style(if s.italic { Style::Italic } else { Style::Normal })
+            .letter_spacing(s.spacing);
+        let align = [Align::Left, Align::Center, Align::Right][s.align.min(2) as usize];
+        let upper;
+        let text = if s.text.is_empty() {
+            " "
+        } else if s.upper {
+            upper = s.text.to_uppercase();
+            &upper
+        } else {
+            &s.text
+        };
+        b.set_text(text, &attrs, Shaping::Advanced, Some(align));
+        b.shape_until_scroll(&mut self.fonts, false);
+        let (mut x0, mut x1, mut h) = (f32::MAX, 0f32, 0f32);
+        for r in b.layout_runs() {
+            for g in r.glyphs {
+                x0 = x0.min(g.x);
+                x1 = x1.max(g.x + g.w);
+            }
+            h = h.max(r.line_top + r.line_height);
+        }
+        let tw = if x1 > x0 { x1 - x0 } else { 2.0 };
+        let th = h.max(em * 1.25);
+        (tw, th)
+    }
     /// Gambar teks untuk kanvas `cw`x`ch`; resolusi mengikuti skala agar tetap tajam.
     /// `reveal`: bagian yang sudah diketik; `progress`: posisi di dalam klip untuk kata yang disorot.
     pub fn render(&mut self, s: &TextStyle, cw: u32, ch: u32, scale: f32, reveal: f32, progress: f32) -> Arc<Frame> {

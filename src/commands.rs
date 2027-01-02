@@ -238,6 +238,29 @@ pub struct SubtitleItem {
     pub text: String,
 }
 
+fn d_one() -> f32 {
+    1.0
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StyledSubtitle {
+    pub start: f64,
+    pub end: f64,
+    pub style: TextStyle,
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    #[serde(default = "d_one")]
+    pub opacity: f32,
+    #[serde(default)]
+    pub fade_in: f64,
+    #[serde(default)]
+    pub fade_out: f64,
+    #[serde(default)]
+    pub layer: i32,
+}
+
 fn d_thr() -> f32 {
     -38.0
 }
@@ -357,6 +380,7 @@ pub enum Command {
     AddClip { media: u64, #[serde(default)] track: Option<u64>, #[serde(default)] start: Option<f64>, #[serde(default, rename = "in")] src_in: Option<f64>, #[serde(default, rename = "out")] src_out: Option<f64> },
     AddText { text: String, #[serde(default)] start: f64, #[serde(default = "d_text")] duration: f64, #[serde(default)] track: Option<u64>, #[serde(default)] style: TextPatch, #[serde(default)] x: f32, #[serde(default)] y: f32 },
     AddSubtitles { items: Vec<SubtitleItem>, #[serde(default)] style: TextPatch },
+    AddStyledSubtitles { items: Vec<StyledSubtitle> },
     AutoSubtitle { #[serde(default)] clips: Vec<u64>, #[serde(default)] style: TextPatch },
     DeleteClips { clips: Vec<u64>, #[serde(default)] ripple: bool },
     MoveClip { clip: u64, start: f64, #[serde(default)] track: Option<u64> },
@@ -685,7 +709,7 @@ pub fn label(c: &Command) -> String {
         RelinkMedia { .. } => "Hubungkan ulang media",
         AddClip { .. } => "Tambah klip",
         AddText { .. } => "Tambah teks",
-        AddSubtitles { .. } | AutoSubtitle { .. } => "Tambah subtitle",
+        AddSubtitles { .. } | AddStyledSubtitles { .. } | AutoSubtitle { .. } => "Tambah subtitle",
         DeleteClips { .. } => "Hapus klip",
         MoveClip { .. } | MoveClips { .. } => "Geser klip",
         TrimClip { .. } => "Trim klip",
@@ -1046,6 +1070,73 @@ fn subtitle(p: &mut Project, items: &[(Ticks, Ticks, String)], style: &TextPatch
     Ok(ids)
 }
 
+fn styled_subtitles(p: &mut Project, items: &[StyledSubtitle]) -> Result<Vec<u64>> {
+    let mut ids = vec![];
+    if items.is_empty() {
+        return Ok(ids);
+    }
+    let existing = p.tracks.iter().find(|t| t.kind == TrackKind::Text && !t.locked && t.name == "Subtitle").map(|t| t.id);
+    let base_tid = existing.unwrap_or_else(|| {
+        let id = p.add_track(TrackKind::Text);
+        p.track_mut(id).unwrap().name = "Subtitle".into();
+        id
+    });
+    // Urutkan berdasarkan layer menaik agar layer lebih tinggi selalu berada di track lebih atas
+    // (digambar belakangan di scene::evaluate), walau mulai lebih awal atau lebih akhir.
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by_key(|&i| (items[i].layer, i));
+    let mut layer_tracks: std::collections::BTreeMap<i32, Vec<u64>> = std::collections::BTreeMap::new();
+    let mut first_layer: Option<i32> = None;
+
+    for idx in order {
+        let item = &items[idx];
+        let (s, e) = (time(item.start)?, time(item.end)?);
+        if item.style.text.trim().is_empty() || e <= s {
+            continue;
+        }
+        let mut st = item.style.clone();
+        st.subtitle = true;
+        st.text = st.text.trim().to_string();
+        let dur = (e - s).max(MIN_CLIP);
+        let id = p.new_id();
+        let mut c = Clip::new(id, Content::Text(st), s.max(0), 0, dur);
+        c.transform.x = num(item.x, -3.0, 3.0, "Posisi")?;
+        c.transform.y = num(item.y, -3.0, 3.0, "Posisi")?;
+        c.transform.opacity = num(item.opacity, 0.0, 1.0, "Opasitas")?;
+        let fi = time(item.fade_in.max(0.0))?.min(dur);
+        let fo = time(item.fade_out.max(0.0))?.min(dur - fi);
+        c.video_fade_in = fi;
+        c.video_fade_out = fo;
+
+        let tracks_for_layer = layer_tracks.entry(item.layer).or_insert_with(|| {
+            if first_layer.is_none() {
+                first_layer = Some(item.layer);
+                vec![base_tid]
+            } else {
+                let tid = p.add_track(TrackKind::Text);
+                p.track_mut(tid).unwrap().name = format!("Subtitle L{}", item.layer);
+                vec![tid]
+            }
+        });
+        let free_tid = tracks_for_layer
+            .iter()
+            .copied()
+            .find(|&tid| p.track(tid).is_some_and(|t| !t.locked && free(t, c.start, c.end(), c.id)));
+        let tid = match free_tid {
+            Some(tid) => tid,
+            None => {
+                let tid = p.add_track(TrackKind::Text);
+                p.track_mut(tid).unwrap().name = if first_layer == Some(item.layer) { "Subtitle".into() } else { format!("Subtitle L{}", item.layer) };
+                tracks_for_layer.push(tid);
+                tid
+            }
+        };
+        p.track_mut(tid).unwrap().clips.push(c);
+        ids.push(id);
+    }
+    Ok(ids)
+}
+
 /// Media bersuara milik klip.
 fn voiced(p: &Project, c: &Clip) -> Result<Media> {
     c.media_id().and_then(|m| p.media(m)).filter(|m| m.has_audio).cloned().ok_or_else(|| anyhow!("Klip ini tidak punya suara"))
@@ -1162,6 +1253,7 @@ fn run(p: &mut Project, cmd: &Command, sv: &dyn Services) -> Result<Value> {
             let v = items.iter().map(|i| Ok((time(i.start)?, time(i.end)?, i.text.clone()))).collect::<Result<Vec<_>>>()?;
             Ok(json!({"clips": subtitle(p, &v, style)?}))
         }
+        AddStyledSubtitles { items } => Ok(json!({"clips": styled_subtitles(p, items)?})),
         AutoSubtitle { clips, style } => {
             let targets: Vec<Clip> = p
                 .tracks

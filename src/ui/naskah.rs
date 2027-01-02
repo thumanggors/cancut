@@ -43,7 +43,50 @@ impl App {
     // ---------- Impor dan simpan ----------
 
     pub fn use_captions(&mut self, f: PathBuf) {
-        let v = match std::fs::read(&f).map_err(anyhow::Error::from).and_then(|b| takarir::read(&takarir::decode(&b))) {
+        let raw = match std::fs::read(&f).map(|b| takarir::decode(&b)) {
+            Ok(s) => s,
+            Err(e) => return self.fail(format!("{e:#}")),
+        };
+        let is_ass = f.extension().is_some_and(|e| e.eq_ignore_ascii_case("ass") || e.eq_ignore_ascii_case("ssa")) || takarir::is_ass(&raw);
+        if is_ass {
+            let imported = match takarir::read_ass(&raw, self.p.ratio.size(1080)) {
+                Ok(v) => v,
+                Err(e) => return self.fail(format!("{e:#}")),
+            };
+            let n = imported.cues.len();
+            let items = imported.to_styled_subtitles();
+            if self.run(Command::AddStyledSubtitles { items }).is_some() {
+                let mut notes = vec![];
+                if !imported.fonts.is_empty() {
+                    let avail = if !self.families.is_empty() {
+                        self.families.clone()
+                    } else {
+                        self.preview.as_mut().map(|p| p.families()).unwrap_or_else(|| crate::text::TextRenderer::new().families())
+                    };
+                    let missing: Vec<&str> = imported
+                        .fonts
+                        .iter()
+                        .filter(|name| !avail.iter().any(|a| a.eq_ignore_ascii_case(name)))
+                        .map(String::as_str)
+                        .collect();
+                    if !missing.is_empty() {
+                        notes.push(format!("huruf tidak ditemukan: {}", missing.join(", ")));
+                    }
+                }
+                if !imported.unsupported.is_empty() {
+                    notes.push(format!("gaya belum didukung: {}", imported.unsupported.join(", ")));
+                }
+                if notes.is_empty() {
+                    self.say(format!("{n} baris subtitle diimpor"));
+                } else {
+                    self.say(format!("{n} baris subtitle diimpor ({})", notes.join("; ")));
+                }
+                (self.tab, self.sheet) = (Tab::Subtitle, self.sheet);
+                self.sub.insert(Tab::Subtitle, 1);
+            }
+            return;
+        }
+        let v = match takarir::read(&raw) {
             Ok(v) => v,
             Err(e) => return self.fail(format!("{e:#}")),
         };
@@ -58,7 +101,7 @@ impl App {
     }
     pub(super) fn caption_files(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if ui.button(format!("{} Impor SRT, VTT, LRC, atau TXT…", ic::DOWNLOAD_SIMPLE)).on_hover_text("TXT: tiap baris diawali waktunya, misalnya 00:05 Halo semuanya").clicked() {
+            if ui.button(format!("{} Impor SRT, VTT, ASS/SSA, LRC, atau TXT…", ic::DOWNLOAD_SIMPLE)).on_hover_text("Mendukung SRT, VTT, ASS/SSA, LRC, dan TXT (tiap baris diawali waktu, mis. 00:05 Halo semuanya)").clicked() {
                 self.ask(super::Want::Captions);
             }
             let any = takarir::count(&self.p) > 0;

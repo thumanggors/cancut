@@ -655,7 +655,7 @@ impl App {
             Want::Start(_) => ("Pilih video atau gambar", "Media", MEDIA),
             Want::Client => ("Pilih file JSON dari Google Cloud", "File JSON", &["json"][..]),
             Want::Font(_) => ("Pilih file huruf", "Huruf", &["ttf", "otf", "ttc"][..]),
-            Want::Captions => ("Pilih file subtitle", "Subtitle", &["srt", "vtt", "lrc", "txt"][..]),
+            Want::Captions => ("Pilih file subtitle", "Subtitle", &["srt", "vtt", "ass", "ssa", "lrc", "txt"][..]),
             Want::Convert => ("Pilih video atau suara", "Media", CONVERT),
             Want::Place(_) => ("Pilih video atau gambar", "Media", MEDIA),
         };

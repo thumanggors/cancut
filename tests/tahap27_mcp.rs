@@ -99,7 +99,8 @@ fn baca_edit_simpan_urungkan() {
     let u = siap("mcp-edit", layar("mcp-edit"));
     u.k.salam("uji");
     let v = u.k.alat("get_project", json!({})).unwrap();
-    assert_eq!(v["timeline"]["tracks"][0]["clips"][0]["id"], u.klip);
+    let klip: Vec<&serde_json::Value> = v["timeline"]["tracks"].as_array().unwrap().iter().flat_map(|t| t["clips"].as_array().unwrap()).collect();
+    assert!(klip.len() == 1 && klip[0]["id"] == u.klip, "{v}");
     assert!(!v.to_string().contains(&u.p().media[0].path), "lokasi file tidak ikut");
     // Yang gagal tidak menghentikan yang lain, dan satu panggilan diurungkan sekaligus.
     let awal = u.p();

@@ -84,6 +84,7 @@ Ganti filter sambil videonya jalan. Pratinjau dan hasil ekspor digambar oleh mes
 | 🧍 **Orang** | Hapus latar tanpa layar hijau, retouch wajah, bingkai otomatis |
 | 🎵 **Suara** | 72 musik, 71 efek suara, rekam suara, teks jadi suara dengan suara perangkat atau Gemini (API key Anda sendiri) |
 | 🤖 **Agent AI** | Tulis ide videonya, lalu AI pilihan Anda menyusun potongan awal, atau beri perintah langsung dan lihat agent mengerjakannya di timeline |
+| 🔌 **Server MCP** | AI di luar CanCut, misalnya Claude Code, bisa mengedit proyek yang terbuka lewat jaringan lokal. [Cara memakai](docs/MCP.md) |
 | 📤 **Ekspor** | 480p sampai 8K, MP4 atau MOV, H.264 atau HEVC. Tanpa watermark, dan outro CanCut hanya muncul bila Anda menyalakannya |
 
 **Yang belum ada:** versi resmi macOS, Linux, dan iOS (usulan untuk [macOS](https://github.com/thumanggors/cancut/pull/6) dan [Linux](https://github.com/thumanggors/cancut/pull/23) sudah masuk), tampilan dalam bahasa lain, login Google dan sinkronisasi cloud di rilis resmi, kerja tim, serta pembuatan gambar atau video dengan AI.

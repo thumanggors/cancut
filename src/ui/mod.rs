@@ -14,6 +14,7 @@ mod kirim;
 mod konversi;
 mod kunci;
 mod kursor;
+mod mcp_panel;
 mod naskah;
 mod panels;
 mod pohon;
@@ -29,6 +30,7 @@ mod warna;
 mod timeline;
 mod updates;
 pub use awal::Start;
+pub use dialogs::file_ekspor;
 pub use panels::srt;
 pub use ponsel::Sheet;
 
@@ -224,6 +226,7 @@ pub struct App {
     pub(crate) toast: Option<Toast>,
     pub agent: Arc<Agent>,
     pub(crate) agent_ui: agent_panel::AgentUi,
+    pub(crate) mcp: mcp_panel::McpUi,
     pub export: dialogs::ExportUi,
     #[cfg(windows)]
     pub capcut: kirim::State,
@@ -302,6 +305,7 @@ impl App {
             agent: Agent::new(editor.clone(), lib.clone()),
             entries: store.list(),
             agent_ui: agent_panel::AgentUi::new(&settings),
+            mcp: Default::default(),
             export: Default::default(),
             #[cfg(windows)]
             capcut: kirim::State::baru(),
@@ -900,6 +904,7 @@ impl App {
         if self.in_project {
             self.ikuti_agent(ctx);
         }
+        self.mcp_tick();
         self.pending_subtitle();
         self.pending_scenes();
         self.watch_sample(ctx);
@@ -1383,6 +1388,7 @@ impl eframe::App for App {
     }
     fn on_exit(&mut self) {
         self.awan.stop();
+        self.mcp_matikan();
         self.player.pause();
         self.agent.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         if self.in_project {

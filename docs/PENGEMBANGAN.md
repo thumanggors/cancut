@@ -14,7 +14,8 @@ Editor video Windows dan Android berbahasa Indonesia, ditulis dengan Rust.
 - Belum tersedia: kerja bersama dalam satu ruang tim, pustaka templat online, avatar AI, serta pembuatan gambar atau video dengan AI.
 - Tes tiap tahap: `cargo test --test tahap1_editor` (juga `tahap2_ekspor`, `tahap3_agent`, `tahap4_pro`, `tahap5_lanjutan`, `tahap6_pustaka`, `tahap7_pembaruan`, `tahap8_akun_cloud`, `tahap9_wajah`, `tahap10_fitur`, `ui`).
   `python tests/pisah.py NAMA` menjalankan tiap tes di proses sendiri. Semua media uji dibuat sendiri saat tes berjalan.
-- APK: `python android/buat.py`. `--uji` membuat versi emulator x86_64 di `target/hp/uji/`, dan `python android/uji_mesin.py` menjalankan tes mesin editor di emulator itu.
+- Server MCP untuk AI luar: `src/mcp.rs`, cara memakainya di `docs/MCP.md`.
+- APK: `python android/buat.py`, di Windows atau Linux. `--berdampingan` membuat aplikasi terpisah bernama "CanCut MCP" yang bisa dipasang bersama CanCut biasa. `--uji` membuat versi emulator x86_64 di `target/hp/uji/`, dan `python android/uji_mesin.py` menjalankan tes mesin editor di emulator itu.
 - Installer: `python installer/buat.py FOLDER_NSIS`, lalu `python installer/uji.py INSTALLER PROYEK` untuk mencoba pasang dan uninstall. `cancut.exe` tidak membutuhkan Visual C++; pustaka untuk whisper disalin dari Visual Studio oleh `alat/crt.py`.
 - Log crash: `%APPDATA%\CanCut\log\crash.log`, bisa dibuka dari Pengaturan bila sudah ada isinya. Tidak pernah dikirim.
 - Pustaka: 120 efek, 118 filter, 106 transisi, 52 gaya caption, dan lebih dari 200 contoh teks. Semuanya dibuat sendiri di `src/efek.wgsl`, `src/scene.rs`, `src/look.rs`, `src/ui/cards.rs`, dan `src/ui/gaya.rs`; bukan salinan aset aplikasi lain.

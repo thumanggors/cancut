@@ -17,6 +17,7 @@ pub mod jejak;
 pub mod llm;
 pub mod look;
 pub mod matte;
+pub mod mcp;
 pub mod media;
 pub mod model;
 pub mod musik;

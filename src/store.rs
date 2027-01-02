@@ -88,6 +88,8 @@ pub struct Settings {
     pub gemini_setuju: bool,
     /// Kecepatan Agent AI menunjukkan pekerjaannya: "pelan", "normal", atau "langsung".
     pub agent_laju: String,
+    /// Server MCP juga menerima AI dari perangkat lain di Wi-Fi yang sama. Servernya sendiri selalu mati saat CanCut dibuka.
+    pub mcp_wifi: bool,
     /// Grafik warna yang ditampilkan: "histogram", "waveform", atau "vectorscope"; kosong = mati.
     pub scopes: String,
     /// Layar Warna (mode lanjutan) terbuka. Mati sampai pengguna membukanya.
@@ -117,6 +119,7 @@ impl Default for Settings {
             gemini_gaya: String::new(),
             gemini_setuju: false,
             agent_laju: "normal".into(),
+            mcp_wifi: false,
             scopes: String::new(),
             warna_lanjutan: false,
         }
@@ -183,6 +186,14 @@ impl Store {
     pub fn save(&self, p: Arc<Project>) {
         self.slot.0.lock().unwrap().next = Some(p);
         self.slot.1.notify_all();
+    }
+    /// Pintu simpan untuk utas lain: di HP layar berhenti digambar saat CanCut di belakang, tetapi AI luar tetap bisa mengedit.
+    pub fn penyimpan(&self) -> impl Fn(Arc<Project>) + Send + Sync + 'static {
+        let slot = self.slot.clone();
+        move |p| {
+            slot.0.lock().unwrap().next = Some(p);
+            slot.1.notify_all();
+        }
     }
     pub fn flush(&self) {
         let mut g = self.slot.0.lock().unwrap();

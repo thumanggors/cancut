@@ -1,3 +1,4 @@
+- Hubungkan AI luar (MCP): AI seperti Claude Code bisa mengedit proyek yang sedang terbuka lewat jaringan lokal. Mati sampai Anda menyalakannya di tab Agent AI.
 - Agent AI bisa diberi perintah langsung, misalnya "perkecil teks kedua". Pengerjaannya terlihat lewat kursor agent, bisa dijeda atau dihentikan, dan bisa diurungkan sekaligus.
 - Periksa proyek: mencari media hilang, suara mati, klip tertutup, celah, dan teks yang keluar layar. Berjalan tanpa AI.
 - Teks jadi suara: pilihan suara Gemini dengan 30 karakter dan 9 gaya, memakai API key Google Anda sendiri. Teksnya dikirim ke Google. Suara perangkat tetap menjadi pilihan standar.

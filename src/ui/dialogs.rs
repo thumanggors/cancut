@@ -94,6 +94,10 @@ fn unique(dir: &std::path::Path, name: &str, ext: &str) -> PathBuf {
     }
     p
 }
+/// Tempat hasil ekspor lewat MCP. Namanya dibedakan, supaya tidak bertabrakan dengan ekspor pengguna yang sedang berjalan.
+pub fn file_ekspor(dir: &std::path::Path, name: &str) -> PathBuf {
+    unique(dir, &safe_name(&format!("{name} MCP")), "mp4")
+}
 /// File pendamping dengan nama yang sama dan akhiran lain.
 fn beside(p: &std::path::Path, ext: &str) -> PathBuf {
     unique(p.parent().unwrap_or(p), &p.file_stem().unwrap_or_default().to_string_lossy(), ext)

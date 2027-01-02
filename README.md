@@ -87,6 +87,7 @@ Swap filters while the video plays. The preview and the export are drawn by the 
 | 🧍 **People** | Background removal without a green screen, face retouching, auto-reframing |
 | 🎵 **Sound** | 72 tracks, 71 sound effects, voice recording, text to speech with your device's voices or Gemini (your own API key) |
 | 🤖 **AI agent** | Describe the video and let the AI you chose assemble a first cut, or give it direct edits and watch it work on the timeline |
+| 🔌 **MCP server** | Let an outside AI such as Claude Code edit the open project over your local network. [Setup (Indonesian)](docs/MCP.md) |
 | 📤 **Export** | 480p to 8K, MP4 or MOV, H.264 or HEVC. No watermark, and an optional CanCut end card that stays off unless you turn it on |
 
 **Not there yet:** official macOS, Linux and iOS builds (proposals for [macOS](https://github.com/thumanggors/cancut/pull/6) and [Linux](https://github.com/thumanggors/cancut/pull/23) are open), other interface languages, Google sign-in and cloud sync in the official release, team editing, and AI image or video generation.

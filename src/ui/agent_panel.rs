@@ -220,6 +220,7 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.set_max_width(ui.available_width() - 6.0);
             self.sambungan(ui, &cl);
+            self.mcp_bagian(ui);
             match &phase {
                 Phase::Idle | Phase::Failed(_) => {
                     if let Phase::Failed(e) = &phase {
@@ -320,6 +321,7 @@ impl App {
                 let u = estimate_perintah(&self.p, &self.lib, &self.agent_ui.pesan, self.agent_ui.consent);
                 ui.label(RichText::new(format!("Perkiraan sekali perintah: {}", cl.cost_text(u))).color(c.dim).small());
             });
+            self.mcp_bagian(ui);
             ui.horizontal(|ui| {
                 ui.label("Kecepatan");
                 let mut l = Laju::from_id(&self.settings.agent_laju);
@@ -377,7 +379,7 @@ impl App {
         });
     }
     /// Keadaan layar yang perlu diketahui agent dan pemeriksa proyek.
-    fn keadaan(&self) -> Keadaan {
+    pub(super) fn keadaan(&self) -> Keadaan {
         Keadaan { dipilih: self.selection.clone(), garis_putar: self.playhead, galat_ekspor: self.agent_ui.galat_ekspor.clone(), efek_mati: self.preview.as_ref().and_then(|p| p.dimatikan()) }
     }
     fn periksa_proyek(&mut self) {

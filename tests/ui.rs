@@ -7,6 +7,8 @@ mod google;
 mod ai;
 #[path = "common/gemini.rs"]
 mod gemini;
+#[path = "common/mcp.rs"]
+mod mcp;
 use cancut::akun::{Account, Client, Server};
 use cancut::commands::Command;
 use cancut::model::*;
@@ -2699,4 +2701,36 @@ fn ukur_menggeser_roda() {
     catat("diam", &mut h, false);
     catat("roda digeser", &mut h, true);
     catat("roda digeser lagi", &mut h, true);
+}
+
+/// Dinyalakan dari panel di layar HP, lalu AI luar mengedit proyek yang sedang terlihat.
+#[test]
+fn mcp_dari_panel() {
+    let d = fresh("mcp");
+    let mut h = start_sized(&d, vec2(412.0, 860.0), Account::with(Server::at("http://127.0.0.1:9"), "", |_| Ok(())));
+    project_with(&mut h, &[sync_clip(320, 180, 30, 4)]);
+    h.state_mut().tab = cancut::ui::Tab::Agent;
+    h.state_mut().sheet = Some(cancut::ui::Sheet::Tools);
+    h.run_steps(5);
+    open(&mut h, "Hubungkan AI luar (MCP)");
+    assert!(!h.state().mcp_nyala(), "mati sampai dinyalakan");
+    reach(&mut h, "Izinkan AI luar mengedit");
+    assert!(h.state().mcp_nyala());
+    h.run_steps(5);
+    use egui_kittest::kittest::NodeT;
+    let kunci = h.get_by_label_contains("Kunci: ").accesskit_node().value().or(h.get_by_label_contains("Kunci: ").accesskit_node().label()).unwrap().trim_start_matches("Kunci: ").to_string();
+    h.get_by_label_contains("Kunci: ").scroll_to_me();
+    h.run_steps(8);
+    shot(&mut h, "mcp-hp");
+    let t = std::thread::spawn(move || {
+        let k = mcp::Klien { port: cancut::mcp::PORT, kunci };
+        k.salam("claude-code");
+        let m = k.alat("get_project", serde_json::json!({})).unwrap()["media"][0]["media"].clone();
+        k.edit(serde_json::json!([{"cmd": "add_clip", "media": m, "start": 0}, {"cmd": "add_text", "text": "Dari AI", "start": 0.0, "duration": 3.0}])).unwrap()
+    });
+    until(&mut h, "edit dari luar", |h| h.state().p.clips().count() == 2);
+    h.state_mut().sheet = None;
+    until(&mut h, "kabar", |h| h.query_by_label_contains("claude-code mengerjakan 2 perintah edit").is_some());
+    assert_eq!(t.join().unwrap()["applied"], 2);
+    shot(&mut h, "mcp-hasil");
 }

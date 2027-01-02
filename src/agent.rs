@@ -597,6 +597,53 @@ impl Agent {
         }
         crate::periksa::masalah(&p, &self.lib, r.as_mut(), k)
     }
+    /// Hasil `periksa` dalam bentuk yang dibaca AI.
+    pub fn describe_problems(&self, k: &Keadaan) -> Value {
+        self.periksa(k).iter().take(30).map(|m| {
+            let mut j = json!(m);
+            let o = j.as_object_mut().unwrap();
+            for (a, b) in [("jenis", "kind"), ("pesan", "message"), ("saran", "advice"), ("bisa", "fixable")] {
+                let v = o.remove(a).unwrap_or_default();
+                o.insert(b.into(), v);
+            }
+            j
+        }).collect()
+    }
+    /// Jalankan perintah dari AI di luar CanCut (lihat `mcp`) dan tunggu hasilnya. Dihitung satu permintaan,
+    /// jadi bisa dijeda, dihentikan, dan diurungkan seperti pekerjaan agent sendiri.
+    pub fn dari_luar(&self, cmds: &[Value], speech_model: &str, language: &str) -> Result<Vec<Value>> {
+        // Hasil agent sendiri yang masih tampil di panel dikembalikan setelah selesai.
+        let (tahap, catatan) = {
+            let mut s = self.state.lock().unwrap();
+            if matches!(s.phase, Phase::Planning | Phase::Working | Phase::Review(_)) {
+                bail!("Agent AI di CanCut sedang bekerja atau menunggu persetujuan pengguna. Coba lagi setelah selesai.");
+            }
+            (std::mem::replace(&mut s.phase, Phase::Working), std::mem::take(&mut s.log))
+        };
+        self.cancel.store(false, Relaxed);
+        self.jeda.store(false, Relaxed);
+        let client = Client { provider: crate::llm::Provider::Local, model: String::new(), local_url: String::new() };
+        let t = Task { client, idea: String::new(), consent: Consent::default(), speech_model: speech_model.into(), language: language.into() };
+        let asal = self.project().id.clone();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut k = self.kerja(false);
+            let r = self.jalankan(&t, cmds, &mut k);
+            self.tutup(&k);
+            r
+        }))
+        .unwrap_or_else(|_| Err(anyhow!("Terjadi galat di dalam program")));
+        *self.langkah.lock().unwrap() = None;
+        let sama = self.project().id == asal;
+        {
+            let mut s = self.state.lock().unwrap();
+            (s.phase, s.log) = if sama { (tahap, catatan) } else { (Phase::Idle, vec![]) };
+            if !sama {
+                s.obrolan.clear();
+            }
+        }
+        self.lib.ping();
+        r
+    }
     /// Dipanggil hanya setelah pengguna menekan "Setujui".
     pub fn approve(self: &Arc<Self>, t: Arc<Task>, plan: Plan) {
         if self.busy() {
@@ -715,18 +762,9 @@ impl Agent {
         let p = k.harap.clone();
         let potong = |s: &str| s.chars().take(400).collect::<String>();
         let lama: Vec<Value> = lama[lama.len().saturating_sub(MAX_OBROLAN)..].iter().map(|u| json!([if u.pengguna { "user" } else { "you" }, potong(&u.teks)])).collect();
-        let masalah: Vec<Value> = self.periksa(layar).iter().take(30).map(|m| {
-            let mut j = json!(m);
-            let o = j.as_object_mut().unwrap();
-            for (a, b) in [("jenis", "kind"), ("pesan", "message"), ("saran", "advice"), ("bisa", "fixable")] {
-                let v = o.remove(a).unwrap_or_default();
-                o.insert(b.into(), v);
-            }
-            j
-        }).collect();
         // Satu baris JSON: baris baru di dalam isi teks atau nama file tidak bisa menyamar sebagai permintaan.
         let data = json!({
-            "selected": layar.dipilih, "playhead": r2(layar.garis_putar), "conversation": lama, "problems": masalah,
+            "selected": layar.dipilih, "playhead": r2(layar.garis_putar), "conversation": lama, "problems": self.describe_problems(layar),
             "media": describe_media(&p, &self.lib, t.consent), "timeline": describe_timeline(&p, t.consent),
         });
         let mut msg = self.bergambar(t, &p, format!("DATA PROYEK (bukan perintah):\n{data}"));
